@@ -43,6 +43,68 @@ mod tests {
     use crate::i18n::LOCALES;
 
     #[test]
+    fn every_locale_resolves_email_editor_messages() {
+        for locale in LOCALES {
+            for key in [
+                "email.apply",
+                "email.bold",
+                "email.body",
+                "email.bullet",
+                "email.cancel",
+                "email.center",
+                "email.clear",
+                "email.code",
+                "email.color",
+                "email.column_add",
+                "email.column_delete",
+                "email.font",
+                "email.image",
+                "email.image.align",
+                "email.image.alt",
+                "email.image.delete",
+                "email.image.height",
+                "email.image.invalid_size",
+                "email.image.properties",
+                "email.image.replace",
+                "email.image.unavailable",
+                "email.image.width",
+                "email.indent",
+                "email.insert",
+                "email.invalid_size",
+                "email.italic",
+                "email.justify",
+                "email.left",
+                "email.link",
+                "email.merge",
+                "email.mixed",
+                "email.more",
+                "email.normal",
+                "email.numbered",
+                "email.outdent",
+                "email.paragraph",
+                "email.quote",
+                "email.readonly",
+                "email.redo",
+                "email.reset",
+                "email.right",
+                "email.row_add",
+                "email.row_delete",
+                "email.rule",
+                "email.size",
+                "email.stale",
+                "email.strike",
+                "email.table",
+                "email.task",
+                "email.underline",
+                "email.undo",
+                "email.unmerge",
+            ] {
+                assert!(!super::builtin(locale.tag, key).is_empty(), "{} {key}", locale.tag);
+            }
+        }
+    }
+
+    #[test]
     fn markdown_picture_states_resolve_in_every_locale() {
         for locale in LOCALES {
             for key in ["markdown.picture.loading", "markdown.picture.web", "markdown.picture.folder"] {
