@@ -120,9 +120,25 @@ pub(crate) fn map_clusters(text:&str,range:Range<usize>,x:Pixels,width:Pixels,rt
 }
 fn visual_line(block: u64, cell: usize, text: &EmailText, range: Range<usize>, bidi: &BidiInfo<'_>, window: &mut Window, shapes: &mut usize) -> VisualLine {
     let mut fragments = Vec::new(); let mut x = px(0.); let mut ascent = px(14.); let mut descent = px(4.);
-    let directional_runs = if range.is_empty() { Vec::new() } else { bidi.paragraphs.iter().find(|paragraph| paragraph.range.start <= range.start && paragraph.range.end >= range.end).map(|paragraph| bidi.visual_runs(paragraph, range.clone()).1).unwrap_or_default() };
-    for directional in directional_runs {
-        let rtl = bidi.levels.get(directional.start).is_some_and(|level| level.is_rtl());
+    let (levels, directional_runs) = if range.is_empty() { (Vec::new(), Vec::new()) } else {
+        bidi.paragraphs.get(bidi.paragraphs.partition_point(|paragraph| paragraph.range.end <= range.start))
+            .filter(|paragraph| paragraph.range.start <= range.start && paragraph.range.end >= range.end)
+            .map(|paragraph| {
+                // Keep resolved embedding context, but bound visual_runs' internal
+                // levels clone to this line instead of the entire email block.
+                let local = BidiInfo {
+                    text: &text.text[range.clone()],
+                    original_classes: bidi.original_classes[range.clone()].to_vec(),
+                    levels: bidi.levels[range.clone()].to_vec(),
+                    paragraphs: Vec::new(),
+                };
+                let paragraph = unicode_bidi::ParagraphInfo { range: 0..range.len(), level: paragraph.level };
+                local.visual_runs(&paragraph, 0..range.len())
+            }).unwrap_or_default()
+    };
+    for mut directional in directional_runs {
+        let rtl = levels[directional.start].is_rtl();
+        directional.start += range.start; directional.end += range.start;
         let mut parts: Vec<Range<usize>> = Vec::new();
         let first_run = text.runs.partition_point(|run| run.range.end <= directional.start);
         let last_run = text.runs.partition_point(|run| run.range.start < directional.end);
@@ -156,41 +172,61 @@ fn visual_line(block: u64, cell: usize, text: &EmailText, range: Range<usize>, b
     let stops=canonical.into_iter().collect();
     VisualLine { block, cell, origin: point(px(8.), px(0.)), height: ascent + descent + px(5.), ascent, width: x, fragments: Arc::new(fragments), stops: Arc::new(stops), clusters: Arc::new(clusters), marker: None }
 }
+// Preserve source byte offsets and CRLF as one break; separators are never shaped.
+fn hard_line_ranges(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    let mut breaks = text.match_indices(['\n', '\r', '\u{2028}', '\u{2029}']);
+    let mut start = 0;
+    let mut finished = false;
+    std::iter::from_fn(move || {
+        if finished { return None; }
+        if let Some((offset, separator)) = breaks.find(|(offset, _)| *offset >= start) {
+            let range = start..offset;
+            start = offset + separator.len();
+            if separator == "\r" && text[start..].starts_with('\n') { start += 1; }
+            Some(range)
+        } else {
+            finished = true;
+            Some(start..text.len())
+        }
+    })
+}
 fn text_lines(block: u64, cell: usize, text: &EmailText, width: Pixels, window: &mut Window, shapes: &mut usize) -> Vec<VisualLine> {
     let bidi = BidiInfo::new(&text.text, None);
-    // One full-paragraph cluster measurement supplies an O(n) logical advance
-    // prefix. Final line slices are reshaped once to preserve contextual forms.
-    let measured = visual_line(block, cell, text, 0..text.text.len(), &bidi, window, shapes);
-    let mut advances: HashMap<usize, Pixels> = HashMap::new(); for cluster in measured.clusters.iter() { *advances.entry(cluster.range.end).or_default() += cluster.width; }
-    let graphemes: Vec<_> = text.text.grapheme_indices(true).map(|(start, g)| (start, start + g.len(), g == "\u{2028}")).collect();
-    let breaks: HashSet<_> = unicode_linebreak::linebreaks(&text.text).map(|(offset,_)| offset).collect();
-    let mut ranges = Vec::new(); let mut start = 0; let mut width_so_far = px(0.); let mut opportunity = 0; let mut opportunity_width = px(0.);
-    for (left, end, hard) in graphemes {
-        if hard { ranges.push(start..left); start = end; width_so_far = px(0.); opportunity = end; opportunity_width = px(0.); continue; }
-        let advance = advances.get(&end).copied().unwrap_or(px(0.));
-        if width_so_far + advance > width && left > start { let split = if opportunity > start { opportunity } else { left }; ranges.push(start..split); start = split; width_so_far = if split == opportunity { width_so_far - opportunity_width } else { px(0.) }; opportunity=start; opportunity_width=px(0.); }
-        width_so_far += advance;
-        if breaks.contains(&end) { opportunity = end; opportunity_width = width_so_far; }
-    }
-    if start < text.text.len() || ranges.is_empty() || text.text.ends_with('\u{2028}') { ranges.push(start..text.text.len()); }
     let mut lines = Vec::new(); let mut y = px(0.);
-    for range in ranges {
-        let mut pending = range;
-        loop {
-            let mut line = visual_line(block, cell, text, pending.clone(), &bidi, window, shapes);
-            if line.width > width && pending.start < pending.end {
-                let boundaries: Vec<_> = text.text[pending.clone()].grapheme_indices(true).map(|(offset,_)| pending.start + offset).filter(|offset| *offset > pending.start).collect();
-                if !boundaries.is_empty() {
-                    // Binary-search a fitting final slice, rather than repeatedly
-                    // shaping shrinking prefixes of a long overflowing line.
-                    let mut low = 0; let mut high = boundaries.len();
-                    while low + 1 < high { let middle = (low + high) / 2; let candidate = visual_line(block, cell, text, pending.start..boundaries[middle], &bidi, window, shapes); if candidate.width <= width { low = middle; } else { high = middle; } }
-                    let split = boundaries[low];
-                    line = visual_line(block, cell, text, pending.start..split, &bidi, window, shapes);
-                    line.origin.y = y; y += line.height; lines.push(line); pending.start = split; continue;
+    for hard in hard_line_ranges(&text.text) {
+        // Measure one hard line at a time: GPUI's single-line shaper rejects LF,
+        // and bidi paragraph boundaries cannot be passed as one visual run.
+        let measured = visual_line(block, cell, text, hard.clone(), &bidi, window, shapes);
+        let mut advances: HashMap<usize, Pixels> = HashMap::new(); for cluster in measured.clusters.iter() { *advances.entry(cluster.range.end).or_default() += cluster.width; }
+        let source = &text.text[hard.clone()];
+        let graphemes = source.grapheme_indices(true).map(|(offset, g)| (hard.start + offset, hard.start + offset + g.len()));
+        let breaks: HashSet<_> = unicode_linebreak::linebreaks(source).map(|(offset,_)| hard.start + offset).collect();
+        let mut ranges = Vec::new(); let mut start = hard.start; let mut width_so_far = px(0.); let mut opportunity = start; let mut opportunity_width = px(0.);
+        for (left, end) in graphemes {
+            let advance = advances.get(&end).copied().unwrap_or(px(0.));
+            if width_so_far + advance > width && left > start { let split = if opportunity > start { opportunity } else { left }; ranges.push(start..split); start = split; width_so_far = if split == opportunity { width_so_far - opportunity_width } else { px(0.) }; opportunity=start; opportunity_width=px(0.); }
+            width_so_far += advance;
+            if breaks.contains(&end) { opportunity = end; opportunity_width = width_so_far; }
+        }
+        if start < hard.end || ranges.is_empty() { ranges.push(start..hard.end); }
+        for range in ranges {
+            let mut pending = range;
+            loop {
+                let mut line = visual_line(block, cell, text, pending.clone(), &bidi, window, shapes);
+                if line.width > width && pending.start < pending.end {
+                    let boundaries: Vec<_> = text.text[pending.clone()].grapheme_indices(true).map(|(offset,_)| pending.start + offset).filter(|offset| *offset > pending.start).collect();
+                    if !boundaries.is_empty() {
+                        // Binary-search a fitting final slice, rather than repeatedly
+                        // shaping shrinking prefixes of a long overflowing line.
+                        let mut low = 0; let mut high = boundaries.len();
+                        while low + 1 < high { let middle = (low + high) / 2; let candidate = visual_line(block, cell, text, pending.start..boundaries[middle], &bidi, window, shapes); if candidate.width <= width { low = middle; } else { high = middle; } }
+                        let split = boundaries[low];
+                        line = visual_line(block, cell, text, pending.start..split, &bidi, window, shapes);
+                        line.origin.y = y; y += line.height; lines.push(line); pending.start = split; continue;
+                    }
                 }
+                line.origin.y = y; y += line.height; lines.push(line); break;
             }
-            line.origin.y = y; y += line.height; lines.push(line); break;
         }
     }
     lines

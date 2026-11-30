@@ -2,6 +2,111 @@ use super::{layout::EmailLayout, model::*, HtmlEmailEditor};
 use gpui::{point, px, TestAppContext};
 
 #[gpui::test]
+fn hard_breaks_preserve_blank_lines_and_caret_offsets(cx: &mut TestAppContext) {
+    cx.update(crate::theme::Theme::init);
+    let (_, cx) = cx.add_window_view(|window, cx| HtmlEmailEditor::new(EmailDocument::default(), window, cx));
+    cx.update(|window, _| {
+        for separator in ["\n", "\r\n", "\r", "\u{2028}", "\u{2029}"] {
+            let source = format!("{separator}first{separator}{separator}中文{separator}");
+            let document = EmailDocument::from_blocks(vec![EmailBlock {
+                id: 1,
+                kind: EmailBlockKind::Paragraph(EmailParagraph { content: EmailText::plain(&source), ..Default::default() }),
+            }]).unwrap();
+            let mut layout = EmailLayout::default();
+            layout.arrange(&document, px(800.), window);
+            let mut offset = 0;
+            let mut previous_y = None;
+            for (line, expected) in layout.lines.iter().zip(["", "first", "", "中文", ""]) {
+                let shown: String = line.fragments.iter().map(|fragment| &source[fragment.start..fragment.end]).collect();
+                assert_eq!(shown, expected, "separator {separator:?}");
+                let point = EmailPoint { block: 1, cell: 0, offset };
+                let caret = layout.caret(point).expect("caret on every hard line, including empty lines");
+                assert!(previous_y.is_none_or(|y| caret.origin.y > y), "separator {separator:?}");
+                assert_eq!(layout.hit(caret.origin + gpui::point(px(0.), caret.size.height / 2.)).unwrap(), point);
+                previous_y = Some(caret.origin.y);
+                offset += expected.len() + separator.len();
+            }
+            assert_eq!(layout.lines.len(), 5, "separator {separator:?}");
+            assert_eq!(document.blocks[0].kind, EmailBlockKind::Paragraph(EmailParagraph { content: EmailText::plain(&source), ..Default::default() }));
+            let shapes = layout.shape_count;
+            layout.arrange(&document, px(800.), window);
+            assert_eq!(layout.shape_count, shapes, "unchanged multiline layout remains cached");
+        }
+    });
+}
+
+#[gpui::test]
+fn imported_pre_and_table_cell_breaks_keep_separate_visual_lines(cx: &mut TestAppContext) {
+    cx.update(crate::theme::Theme::init);
+    let (_, cx) = cx.add_window_view(|window, cx| HtmlEmailEditor::new(EmailDocument::default(), window, cx));
+    cx.update(|window, _| {
+        let document = EmailDocument::from_html("<pre>first\n\n中文\n</pre><table><tr><td>left\nright<br>last</td></tr></table>").unwrap();
+        let original = document.clone();
+        let mut layout = EmailLayout::default();
+        layout.arrange(&document, px(800.), window);
+        let pre = document.blocks.iter().find(|block| matches!(&block.kind, EmailBlockKind::Paragraph(paragraph) if paragraph.kind == EmailParagraphKind::Code)).unwrap();
+        let table = document.blocks.iter().find(|block| matches!(block.kind, EmailBlockKind::Table(_))).unwrap();
+        assert_eq!(layout.lines.iter().filter(|line| line.block == pre.id).count(), 4);
+        assert_eq!(layout.lines.iter().filter(|line| line.block == table.id && line.cell == 0).count(), 3);
+        for block in [pre, table] {
+            let lines: Vec<_> = layout.lines.iter().filter(|line| line.block == block.id).collect();
+            assert!(lines.windows(2).all(|pair| (pair[1].origin.y - pair[0].origin.y - pair[0].height).abs() < px(0.001)), "line geometry: {:?}", lines.iter().map(|line| (line.origin.y, line.height)).collect::<Vec<_>>());
+        }
+        assert_eq!(document, original, "layout never rewrites authored mail content");
+    });
+}
+
+#[gpui::test]
+fn soft_wrapping_after_hard_break_keeps_absolute_byte_offsets(cx: &mut TestAppContext) {
+    cx.update(crate::theme::Theme::init);
+    let (_, cx) = cx.add_window_view(|window, cx| HtmlEmailEditor::new(EmailDocument::default(), window, cx));
+    cx.update(|window, _| {
+        let tail = "中文 word 👩‍👩‍👧‍👦 ".repeat(16);
+        let source = format!("head\n{tail}");
+        let document = EmailDocument::from_blocks(vec![EmailBlock {
+            id: 1,
+            kind: EmailBlockKind::Paragraph(EmailParagraph { content: EmailText::plain(&source), ..Default::default() }),
+        }]).unwrap();
+        let mut layout = EmailLayout::default();
+        layout.arrange(&document, px(180.), window);
+        assert!(layout.lines.len() > 3, "second hard line must also wrap");
+        let shown: String = layout.lines[1..].iter().flat_map(|line| line.fragments.iter()).map(|fragment| &source[fragment.start..fragment.end]).collect();
+        assert_eq!(shown, tail, "soft wrapping retains all bytes after the hard break");
+        for (index, line) in layout.lines.iter().enumerate().skip(1) {
+            let start = line.fragments.iter().map(|fragment| fragment.start).min().unwrap();
+            assert!(start >= "head\n".len());
+            let (point, affinity) = layout.hit_with_affinity(line.origin + point(px(0.), line.height / 2.)).unwrap();
+            assert_eq!(point, EmailPoint { block: 1, cell: 0, offset: start });
+            assert_eq!(affinity, Some(index));
+            assert_eq!(layout.caret_with_affinity(point, affinity).unwrap().origin.y, line.origin.y);
+        }
+    });
+}
+
+#[gpui::test]
+fn hard_break_retains_bidi_embedding_from_before_the_break(cx: &mut TestAppContext) {
+    cx.update(crate::theme::Theme::init);
+    let (_, cx) = cx.add_window_view(|window, cx| HtmlEmailEditor::new(EmailDocument::default(), window, cx));
+    cx.update(|window, _| {
+        let source = "left \u{202b}אב\u{2028}---\u{202c} tail";
+        let document = EmailDocument::from_blocks(vec![EmailBlock {
+            id: 1,
+            kind: EmailBlockKind::Paragraph(EmailParagraph { content: EmailText::plain(source), ..Default::default() }),
+        }]).unwrap();
+        let mut layout = EmailLayout::default();
+        layout.arrange(&document, px(800.), window);
+        assert_eq!(layout.lines.len(), 2);
+        let start = source.find('\u{2028}').unwrap() + '\u{2028}'.len_utf8();
+        let bidi = unicode_bidi::BidiInfo::new(source, None);
+        let (levels, runs) = bidi.visual_runs(&bidi.paragraphs[0], start..source.len());
+        let expected: Vec<_> = runs.into_iter().map(|range| { let rtl = levels[range.start].is_rtl(); (range, rtl) }).collect();
+        let actual: Vec<_> = layout.lines[1].fragments.iter().map(|fragment| (fragment.start..fragment.end, fragment.rtl)).collect();
+        assert_eq!(actual, expected, "line-local reordering keeps the resolved paragraph context");
+        assert!(layout.lines[1].fragments.iter().any(|fragment| fragment.rtl && fragment.start <= start && fragment.end >= start + 3), "neutral text retains its preceding RTL embedding");
+    });
+}
+
+#[gpui::test]
 fn mixed_size_baseline_and_arabic_latin_hit_test(cx: &mut TestAppContext) {
     cx.update(crate::theme::Theme::init);
     let (_, cx) = cx.add_window_view(|window, cx| HtmlEmailEditor::new(EmailDocument::default(), window, cx));
