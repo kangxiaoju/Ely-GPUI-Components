@@ -1,4 +1,5 @@
 //! Spanish component messages.
+    ("markdown.picture.loading", "Cargando imagen…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
     ("canvas.fill_style", "Estilo de relleno"),

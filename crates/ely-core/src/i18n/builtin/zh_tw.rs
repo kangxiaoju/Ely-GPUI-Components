@@ -1,4 +1,5 @@
 //! Traditional Chinese messages.
+    ("markdown.picture.loading", "正在載入圖片…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
     ("palette.command.placeholder", "輸入命令"),

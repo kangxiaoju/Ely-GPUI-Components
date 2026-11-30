@@ -42,6 +42,15 @@ mod tests {
     use super::{TABLES, en};
     use crate::i18n::LOCALES;
 
+    #[test]
+    fn markdown_picture_states_resolve_in_every_locale() {
+        for locale in LOCALES {
+            for key in ["markdown.picture.loading", "markdown.picture.web", "markdown.picture.folder"] {
+                assert!(!super::builtin(locale.tag, key).is_empty(), "{} {key}", locale.tag);
+            }
+        }
+    }
+
     fn arguments(message: &str) -> BTreeSet<&str> {
         message
             .split('{')

@@ -1,4 +1,5 @@
 //! English messages; en-US and en-GB read them.
+    ("markdown.picture.loading", "Loading image…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
     ("palette.command.placeholder", "Type a command"),

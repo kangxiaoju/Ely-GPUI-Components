@@ -1,4 +1,5 @@
 //! German messages, machine translated, for a native speaker to review.
+    ("markdown.picture.loading", "Bild wird geladen…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
     ("palette.command.placeholder", "Befehl eingeben"),

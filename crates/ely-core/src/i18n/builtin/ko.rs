@@ -1,4 +1,5 @@
 //! Korean messages.
+    ("markdown.picture.loading", "이미지 불러오는 중…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
     ("canvas.fill_style", "채우기 스타일"),
