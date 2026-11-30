@@ -1,7 +1,7 @@
 //! Simplified Chinese messages.
-    ("markdown.picture.loading", "正在加载图片…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("markdown.picture.loading", "正在加载图片…"),
     ("palette.command.placeholder", "输入命令"),
     ("palette.command.empty", "没有匹配的命令"),
     ("palette.recent", "最近"),

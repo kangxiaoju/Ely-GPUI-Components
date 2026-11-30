@@ -1,7 +1,7 @@
 //! French messages, machine translated, for a native speaker to review.
-    ("markdown.picture.loading", "Chargement de l’image…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("markdown.picture.loading", "Chargement de l’image…"),
     ("palette.command.placeholder", "Saisissez une commande"),
     ("palette.command.empty", "Aucune commande correspondante"),
     ("palette.recent", "Récents"),

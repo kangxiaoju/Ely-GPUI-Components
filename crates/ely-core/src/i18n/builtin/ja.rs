@@ -1,7 +1,7 @@
 //! Japanese messages, machine translated, for a native speaker to review.
-    ("markdown.picture.loading", "画像を読み込み中…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("markdown.picture.loading", "画像を読み込み中…"),
     ("palette.command.placeholder", "コマンドを入力"),
     ("palette.command.empty", "一致するコマンドはありません"),
     ("palette.recent", "最近使用した項目"),

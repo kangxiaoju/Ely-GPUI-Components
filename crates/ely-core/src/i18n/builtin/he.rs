@@ -1,7 +1,7 @@
 //! Hebrew messages, machine translated, for a native speaker to review.
-    ("markdown.picture.loading", "טוען תמונה…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("markdown.picture.loading", "טוען תמונה…"),
     ("palette.command.placeholder", "הקלד פקודה"),
     ("palette.command.empty", "אין פקודות תואמות"),
     ("palette.recent", "אחרונים"),

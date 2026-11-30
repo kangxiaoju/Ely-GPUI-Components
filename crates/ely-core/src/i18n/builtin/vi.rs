@@ -1,7 +1,7 @@
 //! Vietnamese component messages.
-    ("markdown.picture.loading", "Đang tải ảnh…"),
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("markdown.picture.loading", "Đang tải ảnh…"),
     ("canvas.fill_style", "Kiểu tô"),
     ("canvas.fill_opacity", "Độ mờ phần tô"),
     ("canvas.fill.hachure", "Gạch chéo"),
