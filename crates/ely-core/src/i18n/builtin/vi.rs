@@ -1,6 +1,8 @@
 //! Vietnamese component messages.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("mindmap.expand", "Mở rộng nhánh"),
+    ("mindmap.collapse", "Thu gọn nhánh"),
     ("email.apply", "Áp dụng"),
     ("email.bold", "In đậm"),
     ("email.body", "Nội dung thư"),

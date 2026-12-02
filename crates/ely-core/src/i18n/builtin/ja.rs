@@ -1,6 +1,8 @@
 //! Japanese messages, machine translated, for a native speaker to review.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("mindmap.expand", "枝を展開"),
+    ("mindmap.collapse", "枝を折りたたむ"),
     ("email.apply", "適用"),
     ("email.bold", "太字"),
     ("email.body", "メール本文"),

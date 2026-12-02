@@ -1,6 +1,8 @@
 //! Korean messages.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("mindmap.expand", "가지 펼치기"),
+    ("mindmap.collapse", "가지 접기"),
     ("email.apply", "적용"),
     ("email.bold", "굵게"),
     ("email.body", "이메일 본문"),

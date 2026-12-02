@@ -1,6 +1,8 @@
 //! English messages; en-US and en-GB read them.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("mindmap.expand", "Expand branch"),
+    ("mindmap.collapse", "Collapse branch"),
     ("email.apply", "Apply"),
     ("email.bold", "Bold"),
     ("email.body", "Email body"),

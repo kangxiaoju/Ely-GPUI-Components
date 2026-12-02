@@ -1,6 +1,8 @@
 //! Traditional Chinese messages.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("mindmap.expand", "展開分支"),
+    ("mindmap.collapse", "收合分支"),
     ("email.apply", "套用"),
     ("email.bold", "粗體"),
     ("email.body", "郵件內文"),

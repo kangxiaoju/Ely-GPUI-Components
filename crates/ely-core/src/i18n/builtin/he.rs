@@ -1,6 +1,8 @@
 //! Hebrew messages, machine translated, for a native speaker to review.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("mindmap.expand", "הרחבת ענף"),
+    ("mindmap.collapse", "כיווץ ענף"),
     ("email.apply", "החלה"),
     ("email.bold", "מודגש"),
     ("email.body", "גוף ההודעה"),

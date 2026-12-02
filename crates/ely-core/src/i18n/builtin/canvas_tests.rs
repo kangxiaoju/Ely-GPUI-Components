@@ -1,5 +1,14 @@
 use super::{TABLES, builtin};
 
+
+#[test]
+fn mindmap_branch_labels_resolve_in_every_locale() {
+    for (locale, _) in TABLES {
+        for key in ["mindmap.expand", "mindmap.collapse"] {
+            assert!(!builtin(locale, key).trim().is_empty(), "{locale}: {key}");
+        }
+    }
+}
 #[test]
 fn canvas_editor_labels_resolve_in_every_locale() {
     for (locale, _) in TABLES {

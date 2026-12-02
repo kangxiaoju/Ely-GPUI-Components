@@ -1,6 +1,8 @@
 //! Spanish component messages.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("mindmap.expand", "Expandir rama"),
+    ("mindmap.collapse", "Contraer rama"),
     ("email.apply", "Aplicar"),
     ("email.bold", "Negrita"),
     ("email.body", "Cuerpo del correo"),

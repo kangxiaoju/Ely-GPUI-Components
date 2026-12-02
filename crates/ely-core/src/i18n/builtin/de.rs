@@ -1,6 +1,8 @@
 //! German messages, machine translated, for a native speaker to review.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
+    ("mindmap.expand", "Zweig aufklappen"),
+    ("mindmap.collapse", "Zweig einklappen"),
     ("email.apply", "Übernehmen"),
     ("email.bold", "Fett"),
     ("email.body", "E-Mail-Text"),
