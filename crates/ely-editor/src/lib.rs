@@ -10,6 +10,7 @@ use ely_core::{
 mod anchors;
 mod buffer;
 mod chat;
+mod column;
 mod console;
 mod cursor;
 mod decor;
@@ -17,6 +18,7 @@ mod edit;
 mod extensions;
 mod filters;
 mod find;
+mod fold;
 mod gutter;
 mod hints;
 mod hover;
@@ -46,6 +48,7 @@ mod welcome;
 
 pub use buffer::Buffer;
 pub use chat::InlineChat;
+pub use column::GutterColumn;
 pub use console::{ConsoleEntry, DebugConsole, OutputPanel};
 pub use cursor::Selection;
 pub use decor::{
@@ -55,6 +58,7 @@ pub use decor::{
 pub use extensions::{Extension, ExtensionAction, ExtensionState, ExtensionsPanel};
 pub use filters::{SearchFilters, passes};
 pub use find::{FindOptions, FindWidget, find_all};
+pub use fold::fold_marker;
 pub use hints::{CompletionItem, CompletionMenu, Signature, SignatureHelp, completions};
 pub use hover::HoverInfo;
 pub use keybindings::{KeySource, Keybinding, KeybindingsEditor, conflicts};
@@ -72,6 +76,6 @@ pub use status::{
     LspStatus, NotificationBell,
 };
 pub use symbols::{Call, CallHierarchy, GoToSymbol, Symbol, SymbolKind, SymbolOutline};
-pub use syntax::{SyntaxSnapshot, SyntaxToken, colors as code_colors, colors_with as code_colors_with};
+pub use syntax::{SyntaxSnapshot, SyntaxToken, colors as code_colors, colors_with as code_colors_with, fold_ranges};
 pub use tasks::{Task, TaskRunner, TaskState};
 pub use welcome::{Project, ProjectSwitcher, RecentProjects, WelcomePage};

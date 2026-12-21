@@ -174,7 +174,7 @@ pub(super) fn mark(
 ) {
     state.update(cx, |open, cx| {
         if open.levels.len() <= depth {
-            return log::debug!("menu: level {depth} closed before its mark");
+            return crate::debug!("menu: level {} closed before its mark", depth);
         }
         let Some(item) =
             at_depth(menu, &open.levels, depth).and_then(|here| here.item_at(at, column))
@@ -211,8 +211,11 @@ pub(super) fn choose(
         .and_then(|here| here.item_at(at, column))
         .cloned()
     else {
-        log::debug!(
-            "menu: a press from an older frame found row {at}:{column} of level {depth} gone"
+        crate::debug!(
+            "menu: a press from an older frame found row {}:{} of level {} gone",
+            at,
+            column,
+            depth
         );
         return;
     };
@@ -229,7 +232,7 @@ pub(super) fn choose(
         });
         return;
     }
-    log::info!("menu: {}", item.label);
+    crate::info!("menu: picked an item");
     close(window, cx);
     if let Some(on_click) = &item.on_click {
         on_click(window, cx);
@@ -325,12 +328,12 @@ pub(crate) fn hang(
     let close: Run = {
         let (state, id) = (state.clone(), id.clone());
         Rc::new(move |window, cx| {
-            log::info!("menu {id:?}: closed");
+            crate::info!("menu {:?}: closed", id);
             Open::close(&state, window, cx);
         })
     };
     if !focus.contains_focused(window, cx) {
-        log::info!("menu {id:?}: focus left");
+        crate::info!("menu {:?}: focus left", id);
         close(window, cx);
         return None;
     }
@@ -340,7 +343,7 @@ pub(crate) fn hang(
     let mut levels = state.read(cx).levels.clone();
     settle(menu, &mut levels);
     if levels != state.read(cx).levels {
-        log::info!("menu {id:?}: rows changed while open");
+        crate::info!("menu {:?}: rows changed while open", id);
         state.update(cx, |open, _| open.levels = levels);
     }
     let depth = state.read(cx).levels.len();

@@ -8,7 +8,6 @@ use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use super::{open, opened, press, text};
 use crate::{
     DocumentEvent, EditRefusal, InlineFormat, LARGEST_READ, MarkdownDocument, MarkdownMode,
-    clock::spent,
     document::{
         format::{toggle, toggle_tree},
         visual,
@@ -260,6 +259,8 @@ fn clear_takes_math_footnote_and_escape_marks() {
     assert_eq!(ok("**a** $x‸+y$", Clear), "a x‸+y");
     assert_eq!(ok("a‸ [^n]\n\n[^n]: note", Clear), "a‸ n\n\n[^n]: note");
     assert_eq!(ok(r"a‸ \*b\*", Clear), "a‸ *b*");
+    assert_eq!(ok("$`x‸+y`$", Clear), "x‸+y");
+    assert_eq!(ok("a $$ `x‸` $$ b", Clear), "a `x‸` b");
 }
 
 #[test]
@@ -375,18 +376,11 @@ fn clear_keeps_an_autolink_backslash() {
     );
 }
 
-/// The walk past the parse, on `n` then `4n` repeats, the best of five rounds of thread time.
+/// The walk past the parse, on `n` then `4n` repeats: four times the input in under eight times the counted steps.
 fn linear(unit: &str, run: impl Fn(&str, &Node)) {
     let texts = [unit.repeat(4000), unit.repeat(16000)];
     let roots = texts.each_ref().map(|text| file_tree(text));
-    let mut best = [std::time::Duration::MAX; 2];
-    for _ in 0..5 {
-        for ((text, root), best) in texts.iter().zip(&roots).zip(&mut best) {
-            *best = (*best).min(spent(|| run(text, root)));
-        }
-    }
-    let [small, large] = best;
-    assert!(large < small * 8, "{small:?} then {large:?}");
+    crate::work::linear(|| run(&texts[0], &roots[0]), || run(&texts[1], &roots[1]));
 }
 
 #[test]

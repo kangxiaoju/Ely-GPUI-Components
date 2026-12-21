@@ -1,6 +1,8 @@
 use std::{iter, ops::Range, rc::Rc};
 
-use gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
+use gpui::{
+    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div,
+};
 
 use super::{Fit, Group, Palette, Row, fuzzy, marked, query_field};
 use crate::{
@@ -37,8 +39,8 @@ pub struct Command {
     pub label: SharedString,
     /// An icon before the label.
     pub icon: Option<IconName>,
-    /// A keystroke shown at the row's end, in gpui key syntax.
-    pub keys: Option<SharedString>,
+    /// The chords that run it, shown at the row's end in gpui key syntax.
+    pub keys: Vec<SharedString>,
 }
 
 impl Command {
@@ -48,7 +50,7 @@ impl Command {
             value: value.into(),
             label: label.into(),
             icon: None,
-            keys: None,
+            keys: Vec::new(),
         }
     }
 
@@ -58,9 +60,9 @@ impl Command {
         self
     }
 
-    /// Its chord in gpui key syntax, such as `"secondary-shift-p"`.
+    /// A chord that runs it, in gpui key syntax, such as `"secondary-shift-p"`; each call adds one.
     pub fn keys(mut self, keys: impl Into<SharedString>) -> Self {
-        self.keys = Some(keys.into());
+        self.keys.push(keys.into());
         self
     }
 
@@ -71,10 +73,15 @@ impl Command {
             icon: self.icon,
             label: marked(self.label.clone(), hits, cx),
             detail: None,
-            end: self
-                .keys
-                .as_ref()
-                .map(|keys| KbdCombo::new(keys).into_any_element()),
+            end: (!self.keys.is_empty()).then(|| {
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .children(self.keys.iter().map(|keys| KbdCombo::new(keys).wrap()))
+                    .into_any_element()
+            }),
         }
     }
 }
@@ -152,7 +159,7 @@ impl RenderOnce for CommandPalette {
                     .flat_map(|(_, commands)| commands)
                     .find(|command| command.value == *value);
                 if found.is_none() {
-                    log::error!("command palette {:?}: recent {value} is gone", self.id);
+                    crate::error!("command palette {:?}: a recent command is gone", self.id);
                 }
                 found
             };

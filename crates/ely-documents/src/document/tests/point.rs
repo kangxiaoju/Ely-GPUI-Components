@@ -90,6 +90,32 @@ fn a_press_opens_the_block_at_the_pressed_character(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_press_lands_on_the_nearest_boundary_before_a_closing_full_stop(cx: &mut TestAppContext) {
+    let (document, cx) = open("今天下午下了一场雨。", MarkdownMode::Visual, cx);
+    let bounds = cx.debug_bounds("markdown-block-0").expect("drawn");
+    let (body, _) = sizes(cx);
+    let before = "今天下午下了一场雨".len();
+    // Glyph 9 is the full stop; each press is a quarter glyph from its left edge.
+    for k in [8.75, 9.25] {
+        let x = bounds.left() + px(13.0) + body * 0.6 * k;
+        press_at(x, bounds.top() + px(10.0), MouseButton::Left, cx);
+        assert_eq!(
+            opened_caret(&document, cx),
+            before,
+            "a closed block pressed at glyph {k}"
+        );
+        press_at(x, bounds.top() + px(10.0), MouseButton::Left, cx);
+        assert_eq!(
+            opened_caret(&document, cx),
+            before,
+            "an open block pressed at glyph {k}"
+        );
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
+}
+
+#[gpui::test]
 fn a_press_past_a_crlf_line_types_before_its_end(cx: &mut TestAppContext) {
     let source = "one\r\ntwo\r\n";
     let (document, cx) = open(source, MarkdownMode::Visual, cx);
@@ -130,6 +156,27 @@ fn a_secondary_press_on_a_link_names_its_address(cx: &mut TestAppContext) {
         ..target(text.find("here").unwrap(), TargetBlock::Paragraph)
     };
     assert_eq!(*heard.borrow(), [expected]);
+}
+
+#[gpui::test]
+fn a_secondary_press_on_the_right_half_of_a_links_last_glyph_names_it(cx: &mut TestAppContext) {
+    let (document, cx) = open(
+        "Go [there](https://ely.dev) now\n",
+        MarkdownMode::Visual,
+        cx,
+    );
+    let heard = heard(&document, cx);
+    let bounds = cx.debug_bounds("markdown-block-0").expect("drawn");
+    let (body, _) = sizes(cx);
+    // Glyph 7 is the link's last e; the caret rounds past it.
+    let x = bounds.left() + px(13.0) + body * 0.6 * 7.75;
+    press_at(x, bounds.top() + px(10.0), MouseButton::Right, cx);
+    let links: Vec<_> = heard
+        .borrow()
+        .iter()
+        .map(|target| target.link.clone())
+        .collect();
+    assert_eq!(links, [Some("https://ely.dev".into())]);
 }
 
 #[gpui::test]

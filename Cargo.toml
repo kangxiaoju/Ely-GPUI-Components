@@ -4,7 +4,7 @@ resolver = "3"
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/ELY-Open-Source/Ely-GPUI-Components"
 homepage = "https://elygpui.com"
@@ -158,5 +158,4 @@ lto = true
 codegen-units = 1
 
 [patch.crates-io]
-gpui-pre-macos = { path = "vendor/gpui-pre-macos" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }

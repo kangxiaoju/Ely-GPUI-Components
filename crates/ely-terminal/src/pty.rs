@@ -39,16 +39,28 @@ pub(crate) struct Session {
     pub term: Arc<FairMutex<Term<Listener>>>,
     pub pty: Option<Notifier>,
     pub events: UnboundedReceiver<Event>,
+    /// The program's process id, when one runs.
+    pub child: Option<u32>,
+}
+
+/// The grid a program gets: the kitty keyboard protocol is negotiated per program, so it stays
+/// out of the way of a shell that never asks for it.
+fn config() -> Config {
+    Config {
+        kitty_keyboard: true,
+        ..Config::default()
+    }
 }
 
 /// A grid no process feeds, for replayed output.
 pub(crate) fn detached(size: TermSize) -> Session {
     let (sender, events) = unbounded();
-    let term = Term::new(Config::default(), &size, Listener(sender));
+    let term = Term::new(config(), &size, Listener(sender));
     Session {
         term: Arc::new(FairMutex::new(term)),
         pty: None,
         events,
+        child: None,
     }
 }
 
@@ -67,11 +79,7 @@ pub(crate) fn spawn(launch: &Launch, size: TermSize, cell: (u16, u16)) -> anyhow
     }
     let (sender, events) = unbounded();
     let listener = Listener(sender);
-    let term = Arc::new(FairMutex::new(Term::new(
-        Config::default(),
-        &size,
-        listener.clone(),
-    )));
+    let term = Arc::new(FairMutex::new(Term::new(config(), &size, listener.clone())));
     let mut env: HashMap<String, String> = HashMap::from([
         ("TERM".to_string(), "xterm-256color".to_string()),
         ("COLORTERM".to_string(), "truecolor".to_string()),
@@ -92,6 +100,12 @@ pub(crate) fn spawn(launch: &Launch, size: TermSize, cell: (u16, u16)) -> anyhow
         escape_args: true,
     };
     let pty = tty::new(&options, window_size(&size, cell), 0)?;
+    #[cfg(unix)]
+    let child = Some(pty.child().id());
+    #[cfg(windows)]
+    let child = pty.child_watcher().pid().map(std::num::NonZeroU32::get);
+    #[cfg(not(any(unix, windows)))]
+    let child = None;
     let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
     let pty = Notifier(event_loop.channel());
     event_loop.spawn();
@@ -100,6 +114,7 @@ pub(crate) fn spawn(launch: &Launch, size: TermSize, cell: (u16, u16)) -> anyhow
         term,
         pty: Some(pty),
         events,
+        child,
     })
 }
 

@@ -27,6 +27,9 @@ actions!(
 
 const CONTEXT: &str = "MarkdownDocument";
 
+/// Preview, where a task box's flip undoes.
+const PREVIEW: &str = "MarkdownPreview";
+
 /// How far a faded block recedes.
 const FADED: f32 = 0.35;
 
@@ -76,10 +79,13 @@ fn editing_mode(mode: MarkdownMode) -> bool {
 /// Undo and redo; Tab shifts an open block's lines.
 pub(crate) fn bind_keys(cx: &mut App) {
     let context = Some(CONTEXT);
+    let preview = Some(PREVIEW);
     let block = Some("MarkdownDocument > ElyInput");
     let mut bindings = vec![
         KeyBinding::new(ely_core::secondary!("z"), Undo, context),
         KeyBinding::new(ely_core::secondary!("shift-z"), Redo, context),
+        KeyBinding::new(ely_core::secondary!("z"), Undo, preview),
+        KeyBinding::new(ely_core::secondary!("shift-z"), Redo, preview),
         KeyBinding::new(ely_core::secondary!("v"), Paste, context),
         KeyBinding::new("tab", Indent, block),
         KeyBinding::new("shift-tab", Outdent, block),
@@ -89,6 +95,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
     ];
     if !cfg!(target_os = "macos") {
         bindings.push(KeyBinding::new("ctrl-y", Redo, context));
+        bindings.push(KeyBinding::new("ctrl-y", Redo, preview));
     }
     cx.bind_keys(bindings);
 }
@@ -126,6 +133,7 @@ impl MarkdownDocument {
         let editing = self.mode == MarkdownMode::Visual;
         let drawn = editing && ix < self.parsed.blocks.len();
         let on_point = drawn.then(|| self.on_point(ix, cx));
+        let on_task = self.on_task(ix, cx);
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let (radius, body, mono) = (
@@ -202,6 +210,7 @@ impl MarkdownDocument {
                         on_link: &self.on_link,
                         on_heading: &self.on_heading,
                         on_point: &on_point,
+                        on_task: &on_task,
                         cell: cell.as_ref(),
                         found: Some(found),
                     },
@@ -272,7 +281,7 @@ impl MarkdownDocument {
             .on_mouse_down(MouseButton::Right, point)
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|document, _: &MouseDownEvent, _, _| document.pressed_open()),
+                cx.listener(|document, _: &MouseDownEvent, _, cx| document.pressed_open(cx)),
             )
             .relative()
             .px_3()
@@ -334,7 +343,7 @@ impl MarkdownDocument {
                     window.prevent_default();
                     cx.stop_propagation();
                     document.open(ix, Landing::End, true, window, cx);
-                    document.pressed_open();
+                    document.pressed_open(cx);
                 }),
             )
             .on_mouse_down(
@@ -431,7 +440,14 @@ impl Render for MarkdownDocument {
                 .id(("markdown-document", cx.entity_id().as_u64()))
                 .role(Role::Document)
                 .aria_label(i18n::text(cx, "documents.document", &[]))
+                .key_context(PREVIEW)
                 .track_focus(&self.focus)
+                .on_action(cx.listener(|document, _: &Undo, window, cx| {
+                    document.preview_history(false, window, cx);
+                }))
+                .on_action(cx.listener(|document, _: &Redo, window, cx| {
+                    document.preview_history(true, window, cx);
+                }))
                 .px_2()
                 .py_3()
                 .child(blocks)
@@ -477,6 +493,11 @@ impl Render for MarkdownDocument {
                         None => log::info!("markdown document: nothing to paste"),
                     }
                 }))
+                .capture_action(cx.listener(|document, _: &forms::Backspace, window, cx| {
+                    if document.join_back(window, cx) {
+                        cx.stop_propagation();
+                    }
+                }))
                 .capture_action(cx.listener(|document, _: &forms::Enter, _, cx| {
                     if document.block_newline(cx) {
                         cx.stop_propagation();
@@ -520,9 +541,7 @@ impl Render for MarkdownDocument {
                 .px_2()
                 .py_3()
                 .child(blocks)
-                .when(self.drag.is_some(), |root| {
-                    root.child(self.drag_listener(cx))
-                })
+                .child(self.drag_listener(cx))
                 .into_any_element(),
         };
         div()

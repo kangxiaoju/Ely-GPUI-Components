@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, ops::Range};
 
-use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, LinkType, Options, Tag, TagEnd};
 
 mod node;
 mod text;
@@ -48,7 +48,7 @@ fn read(source: &str, frontmatter: bool) -> Node {
         false => Cow::Borrowed(text),
     };
     let flow = flow::rewrite(&parsed, options());
-    let parser = Parser::new_ext(&flow.text, options()).into_offset_iter();
+    let parser = crate::work::parser(&flow.text, options()).into_offset_iter();
     let definitions: Vec<Node> = (parser.reference_definitions().iter())
         .map(|(label, definition)| {
             Node::Definition(mdast::Definition {
@@ -151,6 +151,7 @@ impl Builder<'_> {
     }
 
     fn event(&mut self, event: Event, range: Range<usize>) {
+        crate::work::step(1);
         let span = self.flow.span(&range);
         if let Kind::Image { depth, .. } = self.top_kind()
             && !(*depth == 0 && matches!(event, Event::End(_)))
@@ -219,7 +220,15 @@ impl Builder<'_> {
                 self.leaf(Node::InlineCode(literal(&value, span)))
             }
             Event::InlineMath(value) | Event::DisplayMath(value) => {
-                self.leaf(Node::InlineMath(literal(&value, span)))
+                // GitHub's $`x`$ is x; the value lacks quote markers.
+                let marked = value
+                    .strip_prefix('`')
+                    .and_then(|tex| tex.strip_suffix('`'));
+                let tex = match (super::github_math(&self.source[span.clone()]), marked) {
+                    (true, Some(tex)) => tex,
+                    _ => &*value,
+                };
+                self.leaf(Node::InlineMath(literal(tex, span)))
             }
             Event::InlineHtml(value) => self.leaf(Node::Html(literal(&value, span))),
             Event::Html(_) => unreachable!("HTML lines sit in an HTML block"),

@@ -46,6 +46,7 @@ pub struct Dialog {
     enter: Option<OnEnter>,
     scrim_closes: bool,
     fullscreen: bool,
+    close_button: bool,
     first: Option<FocusHandle>,
     width: Option<gpui::DefiniteLength>,
     height: Option<Pixels>,
@@ -53,6 +54,12 @@ pub struct Dialog {
 }
 
 impl Dialog {
+    /// Show the close control on a non-fullscreen card (enabled by default on Fast).
+    pub fn close_button(mut self, show: bool) -> Self {
+        self.close_button = show;
+        self
+    }
+
     /// Render it while open; `on_close` runs on Escape, a press on the scrim, or the close button.
     pub fn new(
         id: impl Into<ElementId>,
@@ -68,6 +75,7 @@ impl Dialog {
             enter: None,
             scrim_closes: true,
             fullscreen: false,
+            close_button: true,
             first: None,
             width: None,
             height: None,
@@ -158,7 +166,7 @@ impl RenderOnce for Dialog {
         let close: Run = {
             let (id, on_close) = (self.id.clone(), self.on_close);
             Rc::new(move |window, cx| {
-                log::info!("dialog {id:?}: closed");
+                crate::info!("dialog {:?}: closed", id);
                 give_back(&takeover, window, cx);
                 on_close(window, cx)
             })
@@ -295,7 +303,7 @@ impl RenderOnce for Dialog {
                         .justify_between()
                         .gap_4()
                         .child(heading)
-                        .child(
+                        .children(self.close_button.then(||
                             div()
                                 .debug_selector(|| "dialog-close".into())
                                 .flex_none()
@@ -305,7 +313,7 @@ impl RenderOnce for Dialog {
                                         .tooltip(i18n::text(cx, "dialog.close", &[]))
                                         .on_click(move |_, window, cx| standard_button(window, cx)),
                                 ),
-                        ),
+                        )),
                 )
                 .children(body)
                 .children(actions)

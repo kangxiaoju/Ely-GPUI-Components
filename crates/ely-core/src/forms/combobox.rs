@@ -33,12 +33,17 @@ type Stepping = Rc<dyn Fn(&str, i8) -> Option<SharedString>>;
 /// A step the field takes, up for 1 and down for -1.
 type Step = Rc<dyn Fn(i8, &mut Window, &mut App)>;
 
+/// Runs as the list opens.
+type OnOpen = Rc<dyn Fn(&mut App)>;
+
 /// What a combobox restores on blur, and whether Escape closed it.
 struct Typing {
     restore: Option<SharedString>,
     dismissed: bool,
     last: String,
     shown: Option<Option<SharedString>>,
+    /// Focused and not dismissed: the list would show any rows.
+    asked: bool,
     _blur: Subscription,
 }
 
@@ -64,6 +69,7 @@ pub struct Combobox {
     size: ControlSize,
     on_change: Option<OnValue>,
     steps: Option<Stepping>,
+    on_open: Option<OnOpen>,
 }
 
 impl Combobox {
@@ -82,6 +88,7 @@ impl Combobox {
             size: ControlSize::default(),
             on_change: None,
             steps: None,
+            on_open: None,
         }
     }
 
@@ -125,6 +132,14 @@ impl Combobox {
         self
     }
 
+    /// Runs each time the list is asked to open: on focus, on Down after Escape, on typing
+    /// after it, even when no choice matches yet. An owner whose choices go stale reads them
+    /// again here.
+    pub fn on_open(mut self, handler: impl Fn(&mut App) + 'static) -> Self {
+        self.on_open = Some(Rc::new(handler));
+        self
+    }
+
     /// Runs with the value of a picked row.
     pub fn on_change(
         mut self,
@@ -150,7 +165,7 @@ impl RenderOnce for Combobox {
                     if let Some(label) = typing.restore.clone()
                         && input.read(cx).text() != label.as_ref()
                     {
-                        log::info!("combobox: kept {label:?}");
+                        crate::info!("combobox: kept its choice");
                         input.update(cx, |input, cx| input.set_text(label, cx));
                     }
                 });
@@ -159,6 +174,7 @@ impl RenderOnce for Combobox {
                     dismissed: false,
                     last: String::new(),
                     shown: None,
+                    asked: false,
                     _blur: blur,
                 }
             },
@@ -182,7 +198,7 @@ impl RenderOnce for Combobox {
                 && !focused
                 && self.state.read(cx).text() != label.as_ref()
             {
-                log::info!("combobox {:?}: shows {label:?}", self.id);
+                crate::info!("combobox {:?}: shows its choice", self.id);
                 self.state.update(cx, |input, cx| input.set_text(label, cx));
             }
         }
@@ -201,7 +217,15 @@ impl RenderOnce for Combobox {
             text.as_str()
         };
         let rows = Rc::new(matching(&self.choices, query));
-        let open = focused && !typing.read(cx).dismissed && !rows.is_empty();
+        let asked = focused && !typing.read(cx).dismissed;
+        // Asked with no rows too: fresh choices may match.
+        if asked != typing.read(cx).asked {
+            typing.update(cx, |typing, _| typing.asked = asked);
+            if let Some(on_open) = self.on_open.clone().filter(|_| asked) {
+                cx.defer(move |cx| on_open(cx));
+            }
+        }
+        let open = asked && !rows.is_empty();
         if open != picker.read(cx).open {
             let chosen = self.selected.as_ref().and_then(|value| {
                 rows.iter()
@@ -231,10 +255,10 @@ impl RenderOnce for Combobox {
             );
             Rc::new(move |by: i8, window: &mut Window, cx: &mut App| {
                 let Some(value) = next(state.read(cx).text(), by) else {
-                    log::info!("combobox {id:?}: no value to step from");
+                    crate::info!("combobox {:?}: no value to step from", id);
                     return;
                 };
-                log::info!("combobox {id:?}: stepped to {value}");
+                crate::info!("combobox {:?}: stepped by {}", id, by);
                 state.update(cx, |input, cx| input.set_text(value.clone(), cx));
                 typing.update(cx, |typing, cx| {
                     typing.last = value.to_string();
@@ -259,7 +283,7 @@ impl RenderOnce for Combobox {
                 if !choice.pickable() {
                     return;
                 }
-                log::info!("combobox {id:?}: {}", choice.value);
+                crate::info!("combobox {:?}: picked row {} of {}", id, ix, rows.len());
                 state.update(cx, |input, cx| input.set_text(choice.label.clone(), cx));
                 typing.update(cx, |typing, cx| {
                     typing.last = choice.label.to_string();

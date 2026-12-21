@@ -1,25 +1,20 @@
-use super::{
-    super::{super::clock::spent, mdast::Node},
-    tree,
-};
+use super::{super::mdast::Node, tree};
 
 fn blocks(root: &Node) -> &[Node] {
     root.children().expect("the root holds blocks")
 }
 
-/// Four times the input in at most eight times the time, the best of five rounds of thread time.
+/// Four times the input in under eight times the counted steps.
 fn linear(source: impl Fn(usize) -> String) {
     let texts = [source(1 << 9), source(1 << 11)];
-    let mut best = [std::time::Duration::MAX; 2];
-    for _ in 0..5 {
-        for (text, best) in texts.iter().zip(&mut best) {
-            *best = (*best).min(spent(|| {
-                tree(text, false);
-            }));
-        }
-    }
-    let [small, large] = best;
-    assert!(large < small * 8, "{small:?} then {large:?}");
+    crate::work::linear(
+        || {
+            tree(&texts[0], false);
+        },
+        || {
+            tree(&texts[1], false);
+        },
+    );
 }
 
 #[test]
@@ -32,6 +27,54 @@ fn a_fence_before_wide_text_reads() {
     // Unclosed, GitHub shows it as text.
     let root = tree("$$\n中文", false);
     assert!(matches!(blocks(&root), [Node::Paragraph(_)]), "{root:?}");
+}
+
+#[test]
+fn githubs_math_fence_and_backticked_inline_math_read_as_math() {
+    let root = tree(
+        "```math
+x^2
+```",
+        false,
+    );
+    assert!(
+        matches!(blocks(&root), [Node::Math(math)] if math.value == "x^2"),
+        "{root:?}"
+    );
+    let root = tree("a $`x^2`$ b", false);
+    let [Node::Paragraph(paragraph)] = blocks(&root) else {
+        panic!("{root:?}")
+    };
+    assert!(
+        paragraph
+            .children
+            .iter()
+            .any(|node| matches!(node, Node::InlineMath(math) if math.value == "x^2")),
+        "{root:?}"
+    );
+}
+
+#[test]
+fn only_githubs_written_form_drops_its_backticks() {
+    let tex = |source: &str| {
+        let root = tree(source, false);
+        let mut found = None;
+        let mut walk = vec![&root];
+        while let Some(node) = walk.pop() {
+            if let Node::InlineMath(math) = node {
+                found = Some(math.value.clone());
+            }
+            walk.extend(node.children().into_iter().flatten());
+        }
+        found.expect("a formula")
+    };
+    assert_eq!(tex("a $`x`$ b"), "x");
+    assert!(
+        !tex("> a $`x +\n> y`$ b").contains('>'),
+        "a quote marker stays out of the TeX"
+    );
+    assert_eq!(tex("a $$`x`$$ b"), "`x`");
+    assert_eq!(tex("a $$ `x` $$ b"), " `x` ");
 }
 
 #[test]

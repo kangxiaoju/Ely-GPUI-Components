@@ -42,6 +42,16 @@ fn press(key: &str, cx: &mut VisualTestContext) {
 }
 
 #[test]
+fn a_command_keeps_every_chord_that_runs_it() {
+    let paste = Command::new("paste", "Paste")
+        .keys("ctrl-shift-v")
+        .keys("ctrl-v")
+        .keys("shift-insert");
+    assert_eq!(paste.keys, ["ctrl-shift-v", "ctrl-v", "shift-insert"]);
+    assert!(Command::new("zoom", "Zoom in").keys.is_empty());
+}
+
+#[test]
 fn fuzzy_finds_letters_in_order_and_ranks_word_starts() {
     let found = fuzzy("tsb", "Toggle sidebar").expect("a fit");
     assert_eq!(found.hits, [0..1, 7..8, 11..12]);
@@ -286,5 +296,99 @@ fn an_opening_palette_rises_in_the_box_its_scrim_centers(cx: &mut TestAppContext
     assert!(
         lift > gpui::px(0.0) && lift < crate::motion::NUDGE * 0.75,
         "the box grows with the rise, so the card starts half a nudge low: {lift:?}"
+    );
+}
+
+gpui::actions!(palette_tests, [Elsewhere]);
+
+#[gpui::test]
+fn escape_closes_the_palette_before_a_window_s_own_escape(cx: &mut TestAppContext) {
+    let ran = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen = ran.clone();
+    cx.update(|cx| {
+        cx.bind_keys([KeyBinding::new("escape", Elsewhere, None)]);
+        cx.on_action(move |_: &Elsewhere, _| seen.set(true));
+    });
+    let (view, cx) = host(Kind::Commands, cx);
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    assert_eq!(got(&view, cx), (false, None), "the palette closed");
+    assert!(!ran.get(), "the window's binding waited");
+}
+
+struct Narrow;
+
+impl Render for Narrow {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let chord = Command::new("move", "Move pane right").keys("ctrl-alt-shift-right");
+        CommandPalette::new("narrow", |_, _| {}).group("Panes", [chord])
+    }
+}
+
+#[gpui::test]
+fn a_chord_wider_than_half_a_narrow_palette_wraps_clear_of_the_name(cx: &mut TestAppContext) {
+    setup(cx);
+    cx.update(|cx| {
+        Theme::update(cx, |theme| {
+            theme.platform = crate::theme::Platform::Windows;
+            theme.font_scale = 16.0 / 13.0;
+        })
+    });
+    let (_, cx) = cx.add_window_view(|_, _| Narrow);
+    cx.simulate_resize(gpui::size(gpui::px(200.0), gpui::px(600.0)));
+    settle(cx);
+    let mut bounds = |name| cx.debug_bounds(name).expect(name);
+    let (name, keys, chord) = (
+        bounds("palette-name"),
+        bounds("palette-keys"),
+        bounds("kbd-combo"),
+    );
+    assert!(chord.left() >= keys.left(), "{chord:?} inside {keys:?}");
+    assert!(keys.left() >= name.right(), "{keys:?} past {name:?}");
+    assert!(chord.size.height > name.size.height, "the chord wrapped");
+}
+
+struct Wide;
+
+impl Render for Wide {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let key = Command::new("settings", "Settings").keys("space");
+        CommandPalette::new("wide", |_, _| {}).group("App", [key])
+    }
+}
+
+#[gpui::test]
+fn a_keycap_wider_than_half_a_narrow_palette_keeps_to_its_half(cx: &mut TestAppContext) {
+    setup(cx);
+    cx.update(|cx| {
+        Theme::update(cx, |theme| {
+            theme.platform = crate::theme::Platform::Mac;
+            theme.font_scale = 16.0 / 13.0;
+        })
+    });
+    let (_, cx) = cx.add_window_view(|_, _| Wide);
+    cx.simulate_resize(gpui::size(gpui::px(100.0), gpui::px(600.0)));
+    settle(cx);
+    let mut bounds = |name| cx.debug_bounds(name).expect(name);
+    let (name, keys, cap, label) = (
+        bounds("palette-name"),
+        bounds("palette-keys"),
+        bounds("kbd-cap"),
+        bounds("kbd-label"),
+    );
+    assert!(keys.left() >= name.right(), "{keys:?} past {name:?}");
+    assert!(cap.left() >= keys.left(), "{cap:?} inside {keys:?}");
+    assert!(cap.right() <= keys.right(), "{cap:?} inside {keys:?}");
+    assert!(label.left() >= cap.left(), "{label:?} inside {cap:?}");
+    assert!(label.right() <= cap.right(), "{label:?} inside {cap:?}");
+    let size = cx.update(|window, cx| {
+        crate::theme::ActiveTheme::theme(cx)
+            .text_size(crate::theme::TextSize::Xs)
+            .to_pixels(window.rem_size())
+    });
+    assert!(label.size.width > gpui::px(0.0), "{label:?} holds its text");
+    assert!(
+        label.size.height >= size * 2.0,
+        "{label:?} wraps past {size:?}"
     );
 }

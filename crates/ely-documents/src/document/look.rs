@@ -12,6 +12,10 @@ pub struct DocumentLook {
     /// All but the current block or line fade.
     pub focus: bool,
     /// The current block or line stays mid-view.
+    ///
+    /// A left press in visual mode holds the block in place until release; a plain click centers on release, while a drag selection stays put until the block, text, or typing changes or the next press.
+    ///
+    /// Limits: typing while the left button is still held centers immediately; if the window misses the release (for example after losing focus), a click's centering waits until typing or another block.
     pub typewriter: bool,
     /// The widest the text column grows.
     pub measure: Option<Rems>,
@@ -56,7 +60,7 @@ impl MarkdownDocument {
             editor.set_line_numbers(numbers, cx);
         });
         self.look = look;
-        self.centered = None;
+        (self.centered, self.kept) = (None, None);
         cx.notify();
     }
 
@@ -105,6 +109,12 @@ impl MarkdownDocument {
         let heights = [block.size.height, view.size.height, self.room]
             .map(|height| f32::from(height).round() as u64);
         let moved = (ix, self.edits, self.typed, heights);
+        if let Some(kept) = self.kept {
+            if kept == (ix, self.edits, self.typed) {
+                return;
+            }
+            self.kept = None;
+        }
         if self.centered == Some(moved) {
             return;
         }

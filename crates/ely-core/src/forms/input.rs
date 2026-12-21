@@ -107,7 +107,8 @@ impl RenderOnce for Input {
         let (focused, empty, multi, disabled) = (
             focus.is_focused(window),
             input.is_empty(),
-            input.is_multi_line(),
+            // One row keeps a one-line field's frame.
+            input.rows().is_some_and(|(_, max)| max > 1),
             input.is_disabled(),
         );
         let theme = cx.theme();
@@ -147,7 +148,10 @@ impl RenderOnce for Input {
                 colors.fg
             })
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                window.focus(&focus, cx)
+                if !disabled && !window.default_prevented() {
+                    window.focus(&focus, cx);
+                    window.prevent_default();
+                }
             })
             .children(self.prefix)
             .child(
@@ -244,7 +248,7 @@ impl RenderOnce for PasswordInput {
                 .on_click(move |_, _, cx| {
                     toggle.update(cx, |input, cx| {
                         let masked = input.is_masked();
-                        log::info!(
+                        crate::info!(
                             "password input: {}",
                             if masked { "shown" } else { "hidden" }
                         );

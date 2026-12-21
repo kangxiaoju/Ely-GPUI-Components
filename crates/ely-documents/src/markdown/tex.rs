@@ -1,4 +1,4 @@
-//! `\(…\)` and `\[…\]` read as math between dollars.
+//! `\(…\)`, `\[…\]` and GitHub's `` $`…`$ `` read as math between dollars.
 
 use std::ops::Range;
 
@@ -17,27 +17,36 @@ struct Pair {
 /// `text` as a syntax tree, each pair read as inline math.
 pub(super) fn parse(text: &str, frontmatter: bool) -> Node {
     let plain = build::tree(text, frontmatter);
-    if !text.contains("\\(") && !text.contains("\\[") {
+    if !text.contains("\\(") && !text.contains("\\[") && !text.contains("$`") {
         return plain;
     }
-    let mut free = STAND_INS.filter(|byte| !text.as_bytes().contains(byte));
+    let mut taken = text.as_bytes().to_vec();
+    decoded(&plain, &mut taken);
+    let mut free = STAND_INS.filter(|byte| !taken.contains(byte));
     let (Some(stand_in), Some(pad)) = (free.next(), free.next()) else {
         log::warn!("markdown: \\( reads as text; the stand-in bytes are in use");
         return plain;
     };
+    let (ticks, mut dollars, masked) = ticked(text, frontmatter);
+    // With each `$`…`$` blanked, the rest reads as it would alone.
+    let read = match ticks.is_empty() {
+        true => plain.clone(),
+        false => build::tree(&masked, frontmatter),
+    };
     let mut nodes = Vec::new();
-    walk(&plain, &mut nodes);
+    walk(&read, &mut nodes);
     let mut kept = vec![false; text.len()];
-    let (mut pairs, mut dollars) = (Vec::new(), Vec::new());
+    let mut pairs = Vec::new();
+    for pair in &ticks {
+        kept[pair.open.start..pair.close.end].fill(true);
+    }
     for node in nodes {
-        if matches!(
-            node,
-            Node::Paragraph(_) | Node::Heading(_) | Node::TableCell(_)
-        ) {
-            keep(node, text, &mut kept);
+        if blocks(node) {
+            keep(node, text, true, &mut kept);
             paired(text, span(node), &kept, &mut pairs, &mut dollars);
         }
     }
+    pairs.extend(ticks);
     loop {
         if pairs.is_empty() {
             return plain;
@@ -65,11 +74,74 @@ pub(super) fn parse(text: &str, frontmatter: bool) -> Node {
     }
 }
 
-/// Marks what in `container` is not prose: code, tags, addresses.
-fn keep(container: &Node, text: &str, kept: &mut [bool]) {
+/// Whether `node` holds prose where formulas are read.
+fn blocks(node: &Node) -> bool {
+    matches!(
+        node,
+        Node::Paragraph(_) | Node::Heading(_) | Node::TableCell(_)
+    )
+}
+
+/// GitHub's `$`…`$` pairs, found one at a time; their inner dollars; the text with each blanked.
+fn ticked(text: &str, frontmatter: bool) -> (Vec<Pair>, Vec<usize>, String) {
+    let (mut pairs, mut dollars) = (Vec::new(), Vec::new());
+    let mut masked = text.to_string();
+    let mut kept = vec![false; text.len()];
+    // Each pass reads every block once; a blank may free more.
+    loop {
+        let root = build::tree(&masked, frontmatter);
+        let mut nodes = Vec::new();
+        walk(&root, &mut nodes);
+        let mut found = Vec::new();
+        for node in nodes.into_iter().filter(|node| blocks(node)) {
+            let within = span(node);
+            kept[within.clone()].fill(false);
+            keep(node, &masked, false, &mut kept);
+            found.extend(marked(masked.as_bytes(), within, &kept));
+        }
+        if found.is_empty() {
+            return (pairs, dollars, masked);
+        }
+        for pair in found {
+            let inner = pair.open.end..pair.close.start;
+            dollars.extend(inner.filter(|&at| masked.as_bytes()[at] == b'$'));
+            // Both ends are ASCII marks: the blank keeps every offset.
+            let blank = "x".repeat(pair.close.end - pair.open.start);
+            masked.replace_range(pair.open.start..pair.close.end, &blank);
+            pairs.push(pair);
+        }
+    }
+}
+
+/// The `$`…`$` pairs in `within`, left to right.
+fn marked(bytes: &[u8], within: Range<usize>, kept: &[bool]) -> Vec<Pair> {
+    let mark = |at: usize, pair: &[u8; 2]| at + 1 < within.end && &bytes[at..at + 2] == pair;
+    let (mut pairs, mut at) = (Vec::new(), within.start);
+    while at < within.end {
+        // The opening mark is prose; the closing one may sit in code a misread made.
+        if !kept[at] && mark(at, b"$`") && !kept[at + 1] {
+            // No closer here means none for any later open.
+            let Some(close) = (at + 2..within.end).find(|&end| mark(end, b"`$")) else {
+                break;
+            };
+            pairs.push(Pair {
+                open: at..at + 2,
+                close: close..close + 2,
+            });
+            at = close + 2;
+            continue;
+        }
+        at += 1;
+    }
+    pairs
+}
+
+/// Marks what in `container` is not prose: code, tags, addresses; math if `math`.
+fn keep(container: &Node, text: &str, math: bool, kept: &mut [bool]) {
     let mut kept = Kept {
         text,
         kept,
+        math,
         open: Vec::new(),
         from: 0,
     };
@@ -86,6 +158,8 @@ fn keep(container: &Node, text: &str, kept: &mut [bool]) {
 struct Kept<'a> {
     text: &'a str,
     kept: &'a mut [bool],
+    /// Whether math already read counts as kept.
+    math: bool,
     open: Vec<String>,
     /// Where code text last started.
     from: usize,
@@ -96,6 +170,7 @@ impl Kept<'_> {
         use Node::*;
         let whole = span(node);
         let name = match node {
+            InlineMath(_) if !self.math => return,
             InlineCode(_) | InlineMath(_) | Image(_) | ImageReference(_) => {
                 return self.kept[whole].fill(true);
             }
@@ -241,6 +316,21 @@ fn written(text: &str, pairs: &[Pair], dollars: &[usize], stand_in: u8, pad: u8)
     out
 }
 
+/// Adds the bytes `mend` would rewrite in `node` to `out`.
+fn decoded(node: &Node, out: &mut Vec<u8>) {
+    match node {
+        Node::Text(text) | Node::InlineCode(text) | Node::Html(text) => {
+            out.extend(text.value.bytes())
+        }
+        Node::Link(link) => out.extend(link.url.bytes()),
+        Node::Image(image) => out.extend(image.url.bytes().chain(image.alt.bytes())),
+        _ => {}
+    }
+    for child in node.children().into_iter().flatten() {
+        decoded(child, out);
+    }
+}
+
 /// Puts each formula's TeX and every bare dollar back.
 fn mend(node: &mut Node, pairs: &[Pair], stand_in: u8, pad: u8) {
     let restore = |value: &str| value.replace(char::from(stand_in), "$");
@@ -256,7 +346,12 @@ fn mend(node: &mut Node, pairs: &[Pair], stand_in: u8, pad: u8) {
                 .expect("a swapped pair keeps its pads");
             math.value = restore(tex);
         }
-        Node::Text(text) => text.value = restore(&text.value),
+        Node::Text(text) | Node::InlineCode(text) | Node::Html(text) => {
+            text.value = restore(&text.value)
+        }
+        // A blank may hide an address the swap then stood in.
+        Node::Link(link) => link.url = restore(&link.url),
+        Node::Image(image) => (image.url, image.alt) = (restore(&image.url), restore(&image.alt)),
         _ => {}
     }
     for child in node.children_mut().into_iter().flatten() {

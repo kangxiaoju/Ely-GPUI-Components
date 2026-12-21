@@ -8,8 +8,6 @@ use ely_core::{
 use ely_editor as editor;
 
 mod blocks;
-#[cfg(test)]
-mod clock;
 mod contents;
 mod counts;
 mod diagram;
@@ -39,6 +37,7 @@ mod todo;
 mod toolbar;
 mod tree;
 mod viewer;
+mod work;
 
 use gpui::App;
 
@@ -70,7 +69,7 @@ pub use pages::{PageCover, PageIcon};
 pub use picture::{HeldPicture, Pictures};
 pub use print::{Margins, Paper, PrintPreview, PrintSettings, sheet};
 pub use reading::{Footnote, Glossary, ReadingProgress, TooltipTerm, ZenMode};
-pub use render::{MarkdownRenderer, RightPress};
+pub use render::{CodeSelect, MarkdownRenderer, RightPress};
 pub use rich::RichTextEditor;
 pub use templates::{Template, TemplatePicker};
 pub use thumbs::PageThumbnailList;

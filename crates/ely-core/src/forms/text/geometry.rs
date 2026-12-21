@@ -1,6 +1,7 @@
 use std::ops::Range;
 
-use gpui::{Bounds, Pixels, Point};
+use gpui::{Bounds, Pixels, Point, WrappedLineLayout};
+use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{TextInput, element::selection_rects};
 
@@ -92,13 +93,54 @@ impl TextInput {
             let height = line.size(layout.line_height).height;
             if local.y < top + height {
                 let inside = gpui::point(local.x.max(Pixels::ZERO), local.y - top);
-                let index = match line.closest_index_for_position(inside, layout.line_height) {
-                    Ok(index) | Err(index) => index,
-                };
+                let index = nearest_boundary(line, &line.text, inside, layout.line_height);
                 return self.content_offset(start + index.min(line.len()));
             }
             top += height;
         }
         self.text.len()
+    }
+}
+
+/// Nearer edge of the shaped cluster under `inside` on `line` (laid from `text`), or the row edge raised to a cluster boundary when off a row (never inside a grapheme); avoids gpui's `closest_index_for_position` jumping to line end past the last glyph.
+#[doc(hidden)]
+pub fn nearest_boundary(
+    line: &WrappedLineLayout,
+    text: &str,
+    inside: Point<Pixels>,
+    line_height: Pixels,
+) -> usize {
+    let (at, under) = match line.index_for_position(inside, line_height) {
+        Ok(at) => (at, true),
+        Err(edge) => (edge, false),
+    };
+    let glyphs = &line.unwrapped_layout;
+    let starts: Vec<usize> = (glyphs.runs.iter())
+        .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.index))
+        .collect();
+    let edges: Vec<usize> = (text.grapheme_indices(true).map(|(ix, _)| ix))
+        .chain([text.len()])
+        .collect();
+    let split = edges.partition_point(|&edge| edge <= at);
+    let start = edges[split - 1];
+    let end = (edges[split..].iter().copied())
+        .find(|&edge| edge == text.len() || starts.contains(&edge))
+        .unwrap_or(text.len());
+    // Off a row: keep a grapheme boundary, else advance past the cluster gpui split.
+    if !under {
+        return if start == at { at } else { end };
+    }
+    let row = (inside.y / line_height) as usize;
+    let row_x = match row
+        .checked_sub(1)
+        .and_then(|row| line.wrap_boundaries.get(row))
+    {
+        Some(wrap) => glyphs.runs[wrap.run_ix].glyphs[wrap.glyph_ix].position.x,
+        None => Pixels::ZERO,
+    };
+    let x = inside.x + row_x;
+    match x - glyphs.x_for_index(start) > glyphs.x_for_index(end) - x {
+        true => end,
+        false => start,
     }
 }

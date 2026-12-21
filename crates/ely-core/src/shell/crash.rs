@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClipboardItem, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
-    WindowHandle, div,
+    App, ClipboardItem, IntoElement, ParentElement, Pixels, RenderOnce, SharedString, Styled, Task,
+    Window, WindowHandle, div,
 };
 
 use super::{Hosted, open_hosted};
@@ -20,13 +20,13 @@ type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 ///
 /// ```
 /// use ely_core::shell::CrashReporter;
-/// use gpui::App;
+/// use gpui::{App, TaskExt as _, px};
 ///
-/// fn report(cx: &mut App) -> anyhow::Result<()> {
+/// fn report(cx: &mut App) {
 ///     CrashReporter::new("Ely", "The renderer stopped.", "thread 'main' panicked at …")
 ///         .on_send(|_, _| {})
-///         .open(cx)?;
-///     Ok(())
+///         .open(px(16.0), cx)
+///         .detach_and_log_err(cx);
 /// }
 /// ```
 #[derive(IntoElement, Clone)]
@@ -74,10 +74,14 @@ impl CrashReporter {
         self
     }
 
-    /// Opens it in a window of its own.
-    pub fn open(self, cx: &mut App) -> anyhow::Result<WindowHandle<Hosted<CrashReporter>>> {
+    /// Opens it in a window of its own at `rem` once the task runs, as `open_hosted` does.
+    pub fn open(
+        self,
+        rem: Pixels,
+        cx: &mut App,
+    ) -> Task<anyhow::Result<WindowHandle<Hosted<CrashReporter>>>> {
         let size = cx.theme().dialog_window();
-        open_hosted(format!("{} crashed", self.name), size, self, cx)
+        open_hosted(format!("{} crashed", self.name), size, rem, self, cx)
     }
 }
 
@@ -135,7 +139,7 @@ impl RenderOnce for CrashReporter {
                             .variant(ButtonVariant::Ghost)
                             .icon(IconName::Copy)
                             .on_click(move |_, _, cx| {
-                                log::info!("crash reporter: report copied");
+                                crate::info!("crash reporter: report copied");
                                 cx.write_to_clipboard(ClipboardItem::new_string(
                                     report.to_string(),
                                 ));

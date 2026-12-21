@@ -28,8 +28,10 @@ impl core::clone::Clone for ely_core::i18n::Locale
 impl core::clone::Clone for ely_core::layout::DockLayout
 impl core::clone::Clone for ely_core::layout::DockPanel
 impl core::clone::Clone for ely_core::layout::DockSide
+impl core::clone::Clone for ely_core::layout::Edge
 impl core::clone::Clone for ely_core::layout::PaneLayout
 impl core::clone::Clone for ely_core::layout::ScrollSource
+impl core::clone::Clone for ely_core::layout::ScrollbarVisibility
 impl core::clone::Clone for ely_core::layout::Spot
 impl core::clone::Clone for ely_core::layout::Transform
 impl core::clone::Clone for ely_core::layout::Workspace
@@ -118,6 +120,8 @@ impl core::cmp::Eq for ely_core::forms::RelativeRange
 impl core::cmp::Eq for ely_core::i18n::Direction
 impl core::cmp::Eq for ely_core::i18n::Locale
 impl core::cmp::Eq for ely_core::layout::DockSide
+impl core::cmp::Eq for ely_core::layout::Edge
+impl core::cmp::Eq for ely_core::layout::ScrollbarVisibility
 impl core::cmp::Eq for ely_core::lists::DropAt
 impl core::cmp::Eq for ely_core::lists::GitStatus
 impl core::cmp::Eq for ely_core::motion::Entrance
@@ -170,7 +174,9 @@ impl core::cmp::PartialEq for ely_core::i18n::Direction
 impl core::cmp::PartialEq for ely_core::i18n::Locale
 impl core::cmp::PartialEq for ely_core::layout::DockLayout
 impl core::cmp::PartialEq for ely_core::layout::DockSide
+impl core::cmp::PartialEq for ely_core::layout::Edge
 impl core::cmp::PartialEq for ely_core::layout::PaneLayout
+impl core::cmp::PartialEq for ely_core::layout::ScrollbarVisibility
 impl core::cmp::PartialEq for ely_core::layout::Spot
 impl core::cmp::PartialEq for ely_core::layout::Transform
 impl core::cmp::PartialEq for ely_core::layout::Workspace
@@ -232,6 +238,7 @@ impl core::cmp::PartialOrd for ely_core::data_display::Change
 impl core::convert::From<&'static str> for ely_core::tables::Cell
 impl core::convert::From<&gpui::elements::div::ScrollHandle> for ely_core::layout::ScrollSource
 impl core::convert::From<&gpui::elements::list::ListState> for ely_core::layout::ScrollSource
+impl core::convert::From<&gpui::elements::uniform_list::UniformListScrollHandle> for ely_core::layout::ScrollSource
 impl core::convert::From<alloc::string::String> for ely_core::tables::Cell
 impl core::convert::From<bool> for ely_core::forms::CheckState
 impl core::convert::From<ely_core::primitives::IconName> for ely_core::primitives::Icon
@@ -256,6 +263,7 @@ impl core::default::Default for ely_core::forms::SelectAll
 impl core::default::Default for ely_core::layout::AppShell
 impl core::default::Default for ely_core::layout::Card
 impl core::default::Default for ely_core::layout::Frame
+impl core::default::Default for ely_core::layout::ScrollbarVisibility
 impl core::default::Default for ely_core::layout::Well
 impl core::default::Default for ely_core::layout::ZStack
 impl core::default::Default for ely_core::lists::List
@@ -272,6 +280,7 @@ impl core::default::Default for ely_core::shell::ResizeBorder
 impl core::default::Default for ely_core::shell::StatusBar
 impl core::default::Default for ely_core::shell::Toolbar
 impl core::default::Default for ely_core::shell::ToolbarGroup
+impl core::default::Default for ely_core::shell::ToolbarScroll
 impl core::default::Default for ely_core::shell::Vibrancy
 impl core::default::Default for ely_core::shell::WindowManager
 impl core::default::Default for ely_core::tables::Align
@@ -310,7 +319,9 @@ impl core::fmt::Debug for ely_core::i18n::Locale
 impl core::fmt::Debug for ely_core::layout::DockLayout
 impl core::fmt::Debug for ely_core::layout::DockPanel
 impl core::fmt::Debug for ely_core::layout::DockSide
+impl core::fmt::Debug for ely_core::layout::Edge
 impl core::fmt::Debug for ely_core::layout::PaneLayout
+impl core::fmt::Debug for ely_core::layout::ScrollbarVisibility
 impl core::fmt::Debug for ely_core::layout::Spot
 impl core::fmt::Debug for ely_core::layout::Transform
 impl core::fmt::Debug for ely_core::layout::Workspace
@@ -390,6 +401,8 @@ impl core::marker::Copy for ely_core::forms::RelativeRange
 impl core::marker::Copy for ely_core::i18n::Direction
 impl core::marker::Copy for ely_core::i18n::Locale
 impl core::marker::Copy for ely_core::layout::DockSide
+impl core::marker::Copy for ely_core::layout::Edge
+impl core::marker::Copy for ely_core::layout::ScrollbarVisibility
 impl core::marker::Copy for ely_core::layout::Spot
 impl core::marker::Copy for ely_core::layout::Transform
 impl core::marker::Copy for ely_core::lists::DropAt
@@ -459,7 +472,9 @@ impl core::marker::StructuralPartialEq for ely_core::i18n::Direction
 impl core::marker::StructuralPartialEq for ely_core::i18n::Locale
 impl core::marker::StructuralPartialEq for ely_core::layout::DockLayout
 impl core::marker::StructuralPartialEq for ely_core::layout::DockSide
+impl core::marker::StructuralPartialEq for ely_core::layout::Edge
 impl core::marker::StructuralPartialEq for ely_core::layout::PaneLayout
+impl core::marker::StructuralPartialEq for ely_core::layout::ScrollbarVisibility
 impl core::marker::StructuralPartialEq for ely_core::layout::Spot
 impl core::marker::StructuralPartialEq for ely_core::layout::Transform
 impl core::marker::StructuralPartialEq for ely_core::layout::Workspace
@@ -684,6 +699,7 @@ impl ely_core::layout::Collapsible
 impl ely_core::layout::Container
 impl ely_core::layout::Dock
 impl ely_core::layout::Drawer
+impl ely_core::layout::EdgePanel
 impl ely_core::layout::Fieldset
 impl ely_core::layout::FloatingPanel
 impl ely_core::layout::Frame
@@ -936,6 +952,7 @@ impl ely_core::shell::TabBar
 impl ely_core::shell::TitleBar
 impl ely_core::shell::Toolbar
 impl ely_core::shell::ToolbarGroup
+impl ely_core::shell::ToolbarScroll
 impl ely_core::shell::UpdateBanner
 impl ely_core::shell::UpdateDialog
 impl ely_core::shell::Vibrancy
@@ -1156,6 +1173,7 @@ impl gpui::element::IntoElement for ely_core::layout::CardHeader
 impl gpui::element::IntoElement for ely_core::layout::Collapsible
 impl gpui::element::IntoElement for ely_core::layout::Container
 impl gpui::element::IntoElement for ely_core::layout::Drawer
+impl gpui::element::IntoElement for ely_core::layout::EdgePanel
 impl gpui::element::IntoElement for ely_core::layout::Fieldset
 impl gpui::element::IntoElement for ely_core::layout::FloatingPanel
 impl gpui::element::IntoElement for ely_core::layout::Frame
@@ -1344,6 +1362,7 @@ impl gpui::element::ParentElement for ely_core::layout::Card
 impl gpui::element::ParentElement for ely_core::layout::Collapsible
 impl gpui::element::ParentElement for ely_core::layout::Container
 impl gpui::element::ParentElement for ely_core::layout::Drawer
+impl gpui::element::ParentElement for ely_core::layout::EdgePanel
 impl gpui::element::ParentElement for ely_core::layout::Fieldset
 impl gpui::element::ParentElement for ely_core::layout::FloatingPanel
 impl gpui::element::ParentElement for ely_core::layout::Frame
@@ -1543,6 +1562,7 @@ impl gpui::element::RenderOnce for ely_core::layout::CardHeader
 impl gpui::element::RenderOnce for ely_core::layout::Collapsible
 impl gpui::element::RenderOnce for ely_core::layout::Container
 impl gpui::element::RenderOnce for ely_core::layout::Drawer
+impl gpui::element::RenderOnce for ely_core::layout::EdgePanel
 impl gpui::element::RenderOnce for ely_core::layout::Fieldset
 impl gpui::element::RenderOnce for ely_core::layout::FloatingPanel
 impl gpui::element::RenderOnce for ely_core::layout::Frame
@@ -2212,6 +2232,8 @@ pub ely_core::layout::DockSide::Bottom
 pub ely_core::layout::DockSide::Left
 pub ely_core::layout::DockSide::Right
 pub ely_core::layout::DockSide::Top
+pub ely_core::layout::Edge::Left
+pub ely_core::layout::Edge::Right
 pub ely_core::layout::PaneLayout::Pane(ely_core::layout::PaneId)
 pub ely_core::layout::PaneLayout::Split
 pub ely_core::layout::PaneLayout::Split::axis: gpui::geometry::Axis
@@ -2223,6 +2245,8 @@ pub ely_core::layout::ScrollPlace::span: gpui::geometry::Pixels
 pub ely_core::layout::ScrollSource::Handle(gpui::elements::div::ScrollHandle)
 pub ely_core::layout::ScrollSource::List(gpui::elements::list::ListState)
 pub ely_core::layout::ScrollSource::Model(alloc::rcs::rc::Rc<dyn ely_core::layout::ScrollModel>)
+pub ely_core::layout::ScrollbarVisibility::Always
+pub ely_core::layout::ScrollbarVisibility::Overflow
 pub ely_core::layout::Spot::Docked(ely_core::layout::DockSide)
 pub ely_core::layout::Spot::Floating
 pub ely_core::layout::Spot::Floating::x: f32
@@ -2255,7 +2279,7 @@ pub ely_core::motion::SpinnerStyle::Pulse
 pub ely_core::motion::SpinnerStyle::Ring
 pub ely_core::motion::SpinnerStyle::Wave
 pub ely_core::navigation::Command::icon: core::option::Option<ely_core::primitives::IconName>
-pub ely_core::navigation::Command::keys: core::option::Option<gpui_shared_string::SharedString>
+pub ely_core::navigation::Command::keys: alloc::vec::Vec<gpui_shared_string::SharedString>
 pub ely_core::navigation::Command::label: gpui_shared_string::SharedString
 pub ely_core::navigation::Command::value: gpui_shared_string::SharedString
 pub ely_core::navigation::TabPlacement::Bottom
@@ -2517,8 +2541,10 @@ pub enum ely_core::forms::RelativeRange
 pub enum ely_core::forms::UploadState
 pub enum ely_core::i18n::Direction
 pub enum ely_core::layout::DockSide
+pub enum ely_core::layout::Edge
 pub enum ely_core::layout::PaneLayout
 pub enum ely_core::layout::ScrollSource
+pub enum ely_core::layout::ScrollbarVisibility
 pub enum ely_core::layout::Spot
 pub enum ely_core::lists::DropAt
 pub enum ely_core::lists::GitStatus
@@ -2660,6 +2686,7 @@ pub fn ely_core::buttons::ShareButton::url(self, impl core::convert::Into<gpui_s
 pub fn ely_core::buttons::ToggleButton::disabled(self, bool) -> Self
 pub fn ely_core::buttons::ToggleButton::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::buttons::ToggleButton::into_element(self) -> Self::Element
+pub fn ely_core::buttons::ToggleButton::mixed(self, bool) -> Self
 pub fn ely_core::buttons::ToggleButton::new(impl core::convert::Into<gpui::window::ElementId>, ely_core::buttons::ToggleItem, bool) -> Self
 pub fn ely_core::buttons::ToggleButton::on_toggle(self, impl core::ops::function::Fn(bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::buttons::ToggleButton::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
@@ -2676,6 +2703,7 @@ pub fn ely_core::buttons::ToggleGroup::size(self, ely_core::theme::ControlSize) 
 pub fn ely_core::buttons::ToggleItem::clone(&self) -> Self
 pub fn ely_core::buttons::ToggleItem::icon(self, ely_core::primitives::IconName) -> Self
 pub fn ely_core::buttons::ToggleItem::label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn ely_core::buttons::ToggleItem::name(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::buttons::ToggleItem::new(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::buttons::ToggleItem::tooltip(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::buttons::back_button(impl core::convert::Into<gpui::window::ElementId>) -> ely_core::buttons::IconButton
@@ -3143,6 +3171,7 @@ pub fn ely_core::forms::Combobox::into_element(self) -> Self::Element
 pub fn ely_core::forms::Combobox::languages(impl core::convert::Into<gpui::window::ElementId>, &gpui::app::entity_map::Entity<ely_core::forms::TextInput>) -> Self
 pub fn ely_core::forms::Combobox::new(impl core::convert::Into<gpui::window::ElementId>, &gpui::app::entity_map::Entity<ely_core::forms::TextInput>, impl core::iter::traits::collect::IntoIterator<Item = ely_core::forms::Choice>) -> Self
 pub fn ely_core::forms::Combobox::on_change(self, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn ely_core::forms::Combobox::on_open(self, impl core::ops::function::Fn(&mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::forms::Combobox::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::forms::Combobox::selected(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::forms::Combobox::size(self, ely_core::theme::ControlSize) -> Self
@@ -3675,6 +3704,7 @@ pub fn ely_core::forms::TextInput::set_disabled(&mut self, bool, &mut gpui::app:
 pub fn ely_core::forms::TextInput::set_label(&mut self, impl core::convert::Into<gpui_shared_string::SharedString>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_core::forms::TextInput::set_masked(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_core::forms::TextInput::set_placeholder(&mut self, impl core::convert::Into<gpui_shared_string::SharedString>, &mut gpui::app::context::Context<'_, Self>)
+pub fn ely_core::forms::TextInput::set_rows(&mut self, usize, usize, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_core::forms::TextInput::set_text(&mut self, impl core::convert::Into<alloc::string::String>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_core::forms::TextInput::text(&self) -> &str
 pub fn ely_core::forms::TextInput::text_for_range(&mut self, core::ops::range::Range<usize>, &mut core::option::Option<core::ops::range::Range<usize>>, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<alloc::string::String>
@@ -3845,6 +3875,15 @@ pub fn ely_core::layout::Drawer::into_any_element(self) -> gpui::element::AnyEle
 pub fn ely_core::layout::Drawer::into_element(self) -> Self::Element
 pub fn ely_core::layout::Drawer::new(impl core::convert::Into<gpui::window::ElementId>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::layout::Drawer::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::layout::Edge::clone(&self) -> Self
+pub fn ely_core::layout::Edge::eq(&self, &Self) -> bool
+pub fn ely_core::layout::Edge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_core::layout::EdgePanel::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
+pub fn ely_core::layout::EdgePanel::into_any_element(self) -> gpui::element::AnyElement
+pub fn ely_core::layout::EdgePanel::into_element(self) -> Self::Element
+pub fn ely_core::layout::EdgePanel::new(impl core::convert::Into<gpui::window::ElementId>, ely_core::layout::Edge, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn ely_core::layout::EdgePanel::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::layout::EdgePanel::width(self, gpui::geometry::Rems) -> Self
 pub fn ely_core::layout::Fieldset::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
 pub fn ely_core::layout::Fieldset::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::Fieldset::into_element(self) -> Self::Element
@@ -3907,6 +3946,7 @@ pub fn ely_core::layout::ScrollArea::extend(&mut self, impl core::iter::traits::
 pub fn ely_core::layout::ScrollArea::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::ScrollArea::into_element(self) -> Self::Element
 pub fn ely_core::layout::ScrollArea::new(impl core::convert::Into<gpui::window::ElementId>) -> Self
+pub fn ely_core::layout::ScrollArea::over(self, gpui::color::Hsla) -> Self
 pub fn ely_core::layout::ScrollArea::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::layout::ScrollArea::shadows(self) -> Self
 pub fn ely_core::layout::ScrollArea::style(&mut self) -> &mut gpui::style::StyleRefinement
@@ -3915,6 +3955,7 @@ pub fn ely_core::layout::ScrollArea::vertical(self) -> Self
 pub fn ely_core::layout::ScrollModel::offset(&self, &gpui::app::App) -> gpui::geometry::Point<gpui::geometry::Pixels>
 pub fn ely_core::layout::ScrollModel::place(&self, gpui::geometry::Axis, &gpui::app::App) -> core::option::Option<ely_core::layout::ScrollPlace>
 pub fn ely_core::layout::ScrollModel::set(&self, gpui::geometry::Axis, f32, &mut gpui::app::App)
+pub fn ely_core::layout::ScrollModel::span(&self, gpui::geometry::Axis, &gpui::app::App) -> core::option::Option<gpui::geometry::Pixels>
 pub fn ely_core::layout::ScrollShadow::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::ScrollShadow::into_element(self) -> Self::Element
 pub fn ely_core::layout::ScrollShadow::new(&gpui::elements::div::ScrollHandle) -> Self
@@ -3922,16 +3963,25 @@ pub fn ely_core::layout::ScrollShadow::render(self, &mut gpui::window::Window, &
 pub fn ely_core::layout::ScrollSource::clone(&self) -> Self
 pub fn ely_core::layout::ScrollSource::from(&gpui::elements::div::ScrollHandle) -> Self
 pub fn ely_core::layout::ScrollSource::from(&gpui::elements::list::ListState) -> Self
+pub fn ely_core::layout::ScrollSource::from(&gpui::elements::uniform_list::UniformListScrollHandle) -> Self
 pub fn ely_core::layout::ScrollToTop::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::ScrollToTop::into_element(self) -> Self::Element
 pub fn ely_core::layout::ScrollToTop::new(impl core::convert::Into<gpui::window::ElementId>, &gpui::elements::div::ScrollHandle) -> Self
 pub fn ely_core::layout::ScrollToTop::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::layout::Scrollbar::auto(self) -> Self
+pub fn ely_core::layout::Scrollbar::inset(self, bool) -> Self
 pub fn ely_core::layout::Scrollbar::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::Scrollbar::into_element(self) -> Self::Element
 pub fn ely_core::layout::Scrollbar::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<ely_core::layout::ScrollSource>, gpui::geometry::Axis) -> Self
+pub fn ely_core::layout::Scrollbar::over(self, gpui::color::Hsla) -> Self
 pub fn ely_core::layout::Scrollbar::presence(self, f32) -> Self
 pub fn ely_core::layout::Scrollbar::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::layout::Scrollbar::rounded(self, bool) -> Self
+pub fn ely_core::layout::Scrollbar::visibility(self, ely_core::layout::ScrollbarVisibility) -> Self
+pub fn ely_core::layout::ScrollbarVisibility::clone(&self) -> Self
+pub fn ely_core::layout::ScrollbarVisibility::default() -> Self
+pub fn ely_core::layout::ScrollbarVisibility::eq(&self, &Self) -> bool
+pub fn ely_core::layout::ScrollbarVisibility::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_core::layout::Section::action(self, impl gpui::element::IntoElement) -> Self
 pub fn ely_core::layout::Section::description(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::layout::Section::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
@@ -4068,6 +4118,7 @@ pub fn ely_core::lists::List::render(self, &mut gpui::window::Window, &mut gpui:
 pub fn ely_core::lists::ListItem::accessible_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::lists::ListItem::accessible_description(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::lists::ListItem::compact(self) -> Self
+pub fn ely_core::lists::ListItem::body(self, impl gpui::element::IntoElement) -> Self
 pub fn ely_core::lists::ListItem::current(self, bool) -> Self
 pub fn ely_core::lists::ListItem::description(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::lists::ListItem::detail(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -4495,7 +4546,7 @@ pub fn ely_core::navigation::Pagination::new(impl core::convert::Into<gpui::wind
 pub fn ely_core::navigation::Pagination::on_change(self, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::navigation::Pagination::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::navigation::Pagination::size(self, ely_core::theme::ControlSize) -> Self
-pub fn ely_core::navigation::QuickLauncher::open(impl core::ops::function::Fn(&str) -> alloc::vec::Vec<(gpui_shared_string::SharedString, alloc::vec::Vec<ely_core::forms::Choice>)> + 'static, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static, &mut gpui::app::App) -> anyhow::Result<gpui::window::WindowHandle<ely_core::navigation::QuickLauncher>>
+pub fn ely_core::navigation::QuickLauncher::open(impl core::ops::function::Fn(&str) -> alloc::vec::Vec<(gpui_shared_string::SharedString, alloc::vec::Vec<ely_core::forms::Choice>)> + 'static, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::navigation::QuickLauncher>>>
 pub fn ely_core::navigation::QuickLauncher::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
 pub fn ely_core::navigation::QuickOpen::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::navigation::QuickOpen::into_element(self) -> Self::Element
@@ -4562,6 +4613,7 @@ pub fn ely_core::overlays::ConfirmDialog::new(impl core::convert::Into<gpui::win
 pub fn ely_core::overlays::ConfirmDialog::on_confirm(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::overlays::ConfirmDialog::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::overlays::Dialog::action<E: gpui::element::IntoElement>(self, impl core::ops::function::FnOnce(ely_core::overlays::Close) -> E + 'static) -> Self
+pub fn ely_core::overlays::Dialog::close_button(self, bool) -> Self
 pub fn ely_core::overlays::Dialog::detail(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::overlays::Dialog::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
 pub fn ely_core::overlays::Dialog::fullscreen(self) -> Self
@@ -4570,10 +4622,13 @@ pub fn ely_core::overlays::Dialog::into_any_element(self) -> gpui::element::AnyE
 pub fn ely_core::overlays::Dialog::into_element(self) -> Self::Element
 pub fn ely_core::overlays::Dialog::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::overlays::Dialog::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::overlays::Dialog::width(self, impl core::convert::Into<gpui::geometry::Pixels>) -> Self
+pub fn ely_core::overlays::FloatingToolbar::at(impl core::convert::Into<gpui::window::ElementId>, gpui::geometry::Point<gpui::geometry::Pixels>) -> Self
 pub fn ely_core::overlays::FloatingToolbar::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
 pub fn ely_core::overlays::FloatingToolbar::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::overlays::FloatingToolbar::into_element(self) -> Self::Element
 pub fn ely_core::overlays::FloatingToolbar::new(impl core::convert::Into<gpui::window::ElementId>, &gpui::app::entity_map::Entity<ely_core::forms::TextInput>) -> Self
+pub fn ely_core::overlays::FloatingToolbar::place(gpui::geometry::Bounds<gpui::geometry::Pixels>, gpui::geometry::Bounds<gpui::geometry::Pixels>, gpui::geometry::Size<gpui::geometry::Pixels>, gpui::geometry::Pixels) -> gpui::geometry::Point<gpui::geometry::Pixels>
 pub fn ely_core::overlays::FloatingToolbar::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::overlays::HoverCard::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::overlays::HoverCard::into_element(self) -> Self::Element
@@ -4775,7 +4830,7 @@ pub fn ely_core::shell::AboutDialog::into_any_element(self) -> gpui::element::An
 pub fn ely_core::shell::AboutDialog::into_element(self) -> Self::Element
 pub fn ely_core::shell::AboutDialog::link(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::shell::AboutDialog::new(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
-pub fn ely_core::shell::AboutDialog::open(self, &mut gpui::app::App) -> anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::AboutDialog>>>
+pub fn ely_core::shell::AboutDialog::open(self, gpui::geometry::Pixels, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::AboutDialog>>>>
 pub fn ely_core::shell::AboutDialog::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::ActivityBar::footer(self, ely_core::shell::ActivityItem) -> Self
 pub fn ely_core::shell::ActivityBar::into_any_element(self) -> gpui::element::AnyElement
@@ -4810,10 +4865,10 @@ pub fn ely_core::shell::CrashReporter::into_element(self) -> Self::Element
 pub fn ely_core::shell::CrashReporter::new(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::shell::CrashReporter::on_dismiss(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::shell::CrashReporter::on_send(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
-pub fn ely_core::shell::CrashReporter::open(self, &mut gpui::app::App) -> anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::CrashReporter>>>
+pub fn ely_core::shell::CrashReporter::open(self, gpui::geometry::Pixels, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::CrashReporter>>>>
 pub fn ely_core::shell::CrashReporter::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::Hosted<T>::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
-pub fn ely_core::shell::MiniWindow::open(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, core::option::Option<ely_core::shell::Corner>, gpui::view::AnyView, &mut gpui::app::App) -> anyhow::Result<gpui::window::WindowHandle<ely_core::shell::MiniWindow>>
+pub fn ely_core::shell::MiniWindow::open(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, core::option::Option<ely_core::shell::Corner>, gpui::view::AnyView, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::MiniWindow>>>
 pub fn ely_core::shell::MiniWindow::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::OfflineIndicator::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::shell::OfflineIndicator::into_element(self) -> Self::Element
@@ -4839,7 +4894,7 @@ pub fn ely_core::shell::SplashScreen::icon(self, ely_core::primitives::IconName)
 pub fn ely_core::shell::SplashScreen::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::shell::SplashScreen::into_element(self) -> Self::Element
 pub fn ely_core::shell::SplashScreen::new(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
-pub fn ely_core::shell::SplashScreen::open(self, &mut gpui::app::App) -> anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::SplashScreen>>>
+pub fn ely_core::shell::SplashScreen::open(self, gpui::geometry::Pixels, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::SplashScreen>>>>
 pub fn ely_core::shell::SplashScreen::progress(self, core::option::Option<f32>) -> Self
 pub fn ely_core::shell::SplashScreen::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::SplashScreen::status(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -4893,6 +4948,11 @@ pub fn ely_core::shell::ToolbarGroup::into_any_element(self) -> gpui::element::A
 pub fn ely_core::shell::ToolbarGroup::into_element(self) -> Self::Element
 pub fn ely_core::shell::ToolbarGroup::new() -> Self
 pub fn ely_core::shell::ToolbarGroup::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::shell::ToolbarScroll::default() -> Self
+pub fn ely_core::shell::ToolbarScroll::focused(&self, &gpui::window::Window, &gpui::app::App) -> core::option::Option<(gpui_shared_string::SharedString, gpui::geometry::Bounds<gpui::geometry::Pixels>, gpui::geometry::Bounds<gpui::geometry::Pixels>)>
+pub fn ely_core::shell::ToolbarScroll::keep<V: 'static>(&mut self, impl core::convert::Into<gpui_shared_string::SharedString>, gpui::element::AnyElement, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, V>) -> gpui::element::AnyElement
+pub fn ely_core::shell::ToolbarScroll::new() -> Self
+pub fn ely_core::shell::ToolbarScroll::strip(&self, impl core::convert::Into<gpui::window::ElementId>, impl gpui::element::IntoElement) -> gpui::elements::div::Stateful<gpui::elements::div::Div>
 pub fn ely_core::shell::ToolbarSeparator::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::shell::ToolbarSeparator::into_element(self) -> Self::Element
 pub fn ely_core::shell::ToolbarSeparator::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
@@ -4912,7 +4972,7 @@ pub fn ely_core::shell::UpdateDialog::note(self, impl core::convert::Into<gpui_s
 pub fn ely_core::shell::UpdateDialog::on_download(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::shell::UpdateDialog::on_later(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::shell::UpdateDialog::on_restart(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
-pub fn ely_core::shell::UpdateDialog::open(self, &mut gpui::app::App) -> anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::UpdateDialog>>>
+pub fn ely_core::shell::UpdateDialog::open(self, gpui::geometry::Pixels, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::UpdateDialog>>>>
 pub fn ely_core::shell::UpdateDialog::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::UpdateDialog::state(self, ely_core::shell::UpdateState) -> Self
 pub fn ely_core::shell::UpdateState::clone(&self) -> Self
@@ -4933,7 +4993,7 @@ pub fn ely_core::shell::WindowControls::platform(self, ely_core::theme::Platform
 pub fn ely_core::shell::WindowControls::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::WindowManager::default() -> Self
 pub fn ely_core::shell::WindowManager::focus(gpui::window::AnyWindowHandle, &mut gpui::app::App) -> anyhow::Result<()>
-pub fn ely_core::shell::WindowManager::open<V: gpui::element::Render + 'static>(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, &mut gpui::app::App, impl core::ops::function::FnOnce(&mut gpui::window::Window, &mut gpui::app::App) -> gpui::app::entity_map::Entity<V>) -> anyhow::Result<gpui::window::WindowHandle<V>>
+pub fn ely_core::shell::WindowManager::open<V: gpui::element::Render + 'static>(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, &mut gpui::app::App, impl core::ops::function::FnOnce(&mut gpui::window::Window, &mut gpui::app::App) -> gpui::app::entity_map::Entity<V> + 'static) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<V>>>
 pub fn ely_core::shell::WindowManager::windows(&mut gpui::app::App) -> alloc::vec::Vec<(gpui::window::AnyWindowHandle, gpui_shared_string::SharedString)>
 pub fn ely_core::shell::WindowSwitcher::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::shell::WindowSwitcher::into_element(self) -> Self::Element
@@ -4952,7 +5012,7 @@ pub fn ely_core::shell::ZoomStep::eq(&self, &Self) -> bool
 pub fn ely_core::shell::ZoomStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_core::shell::drag_region(impl core::convert::Into<gpui::window::ElementId>, &mut gpui::window::Window, &mut gpui::app::App) -> gpui::elements::div::Stateful<gpui::elements::div::Div>
 pub fn ely_core::shell::guard_close(&mut gpui::window::Window, &mut gpui::app::App, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) -> bool + 'static)
-pub fn ely_core::shell::open_hosted<T: gpui::element::IntoElement + core::clone::Clone + 'static>(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, T, &mut gpui::app::App) -> anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<T>>>
+pub fn ely_core::shell::open_hosted<T: gpui::element::IntoElement + core::clone::Clone + 'static>(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, gpui::geometry::Pixels, T, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<T>>>>
 pub fn ely_core::tables::Aggregate::clone(&self) -> Self
 pub fn ely_core::tables::Aggregate::eq(&self, &Self) -> bool
 pub fn ely_core::tables::Aggregate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -5278,6 +5338,7 @@ pub fn ely_core::theme::Theme::update(&mut gpui::app::App, impl core::ops::funct
 pub fn ely_core::theme::Theme::watermark_tile(&self) -> gpui::geometry::Size<gpui::geometry::Rems>
 pub fn ely_core::theme::Theme::window_inset(&self) -> gpui::geometry::Rems
 pub fn ely_core::theme::Theme::window_margin(&self) -> gpui::geometry::Pixels
+pub fn ely_core::theme::Theme::window_shadow(&self, gpui::geometry::Pixels) -> alloc::vec::Vec<gpui::style::BoxShadow>
 pub fn ely_core::theme::ToolingSizes::clone(&self) -> Self
 pub fn ely_core::theme::ToolingSizes::eq(&self, &Self) -> bool
 pub fn ely_core::theme::ToolingSizes::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -5668,6 +5729,7 @@ pub struct ely_core::layout::Dock
 pub struct ely_core::layout::DockLayout
 pub struct ely_core::layout::DockPanel
 pub struct ely_core::layout::Drawer
+pub struct ely_core::layout::EdgePanel
 pub struct ely_core::layout::Fieldset
 pub struct ely_core::layout::FloatingPanel
 pub struct ely_core::layout::Frame
@@ -5822,6 +5884,7 @@ pub struct ely_core::shell::TabBar
 pub struct ely_core::shell::TitleBar
 pub struct ely_core::shell::Toolbar
 pub struct ely_core::shell::ToolbarGroup
+pub struct ely_core::shell::ToolbarScroll
 pub struct ely_core::shell::ToolbarSeparator
 pub struct ely_core::shell::UpdateBanner
 pub struct ely_core::shell::UpdateDialog
@@ -6099,6 +6162,7 @@ pub type ely_core::layout::CardHeader::Element = gpui::view::ViewElement<ely_cor
 pub type ely_core::layout::Collapsible::Element = gpui::view::ViewElement<ely_core::layout::Collapsible>
 pub type ely_core::layout::Container::Element = gpui::view::ViewElement<ely_core::layout::Container>
 pub type ely_core::layout::Drawer::Element = gpui::view::ViewElement<ely_core::layout::Drawer>
+pub type ely_core::layout::EdgePanel::Element = gpui::view::ViewElement<ely_core::layout::EdgePanel>
 pub type ely_core::layout::Fieldset::Element = gpui::view::ViewElement<ely_core::layout::Fieldset>
 pub type ely_core::layout::FloatingPanel::Element = gpui::view::ViewElement<ely_core::layout::FloatingPanel>
 pub type ely_core::layout::Frame::Element = gpui::view::ViewElement<ely_core::layout::Frame>
@@ -6490,6 +6554,8 @@ pub use ely_core::layout::DockLayout = ely_core::layout::dock::DockLayout
 pub use ely_core::layout::DockPanel = ely_core::layout::dock::DockPanel
 pub use ely_core::layout::DockSide = ely_core::layout::dock::DockSide
 pub use ely_core::layout::Drawer = ely_core::layout::sheet::Drawer
+pub use ely_core::layout::Edge = ely_core::layout::edge::Edge
+pub use ely_core::layout::EdgePanel = ely_core::layout::edge::EdgePanel
 pub use ely_core::layout::Fieldset = ely_core::layout::surface::Fieldset
 pub use ely_core::layout::FloatingPanel = ely_core::layout::floating::FloatingPanel
 pub use ely_core::layout::Frame = ely_core::layout::surface::Frame
@@ -6507,6 +6573,7 @@ pub use ely_core::layout::ScrollShadow = ely_core::layout::scroll_aids::ScrollSh
 pub use ely_core::layout::ScrollSource = ely_core::layout::scroll::source::ScrollSource
 pub use ely_core::layout::ScrollToTop = ely_core::layout::scroll_aids::ScrollToTop
 pub use ely_core::layout::Scrollbar = ely_core::layout::scroll::Scrollbar
+pub use ely_core::layout::ScrollbarVisibility = ely_core::layout::scroll::ScrollbarVisibility
 pub use ely_core::layout::Section = ely_core::layout::surface::Section
 pub use ely_core::layout::Sheet = ely_core::layout::sheet::Sheet
 pub use ely_core::layout::Sidebar = ely_core::layout::sidebar::Sidebar
@@ -6673,6 +6740,7 @@ pub use ely_core::shell::TabBar = ely_core::shell::tabs::TabBar
 pub use ely_core::shell::TitleBar = ely_core::shell::chrome::TitleBar
 pub use ely_core::shell::Toolbar = ely_core::shell::bars::Toolbar
 pub use ely_core::shell::ToolbarGroup = ely_core::shell::bars::ToolbarGroup
+pub use ely_core::shell::ToolbarScroll = ely_core::shell::follow::ToolbarScroll
 pub use ely_core::shell::ToolbarSeparator = ely_core::shell::bars::ToolbarSeparator
 pub use ely_core::shell::UpdateBanner = ely_core::shell::update::UpdateBanner
 pub use ely_core::shell::UpdateDialog = ely_core::shell::update::UpdateDialog

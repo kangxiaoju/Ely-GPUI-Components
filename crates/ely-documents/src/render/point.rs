@@ -2,11 +2,29 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Div, InteractiveElement, IntoElement as _, MouseButton, MouseDownEvent,
-    ParentElement as _, TextLayout, Window, div,
+    ParentElement as _, Pixels, Point, TextLayout, Window, div, point,
 };
 
 use super::{Draw, table::CellAt};
-use crate::tree::Inline;
+use crate::{forms::nearest_boundary, tree::Inline};
+
+/// Nearer edge of the shaped cluster under `position` in `layout` (never inside a grapheme); gpui's `index_for_position` answers the glyph start.
+pub(crate) fn nearest(layout: &TextLayout, position: Point<Pixels>) -> usize {
+    let (bounds, height, text) = (layout.bounds(), layout.line_height(), layout.text());
+    if position.y < bounds.top() {
+        return 0;
+    }
+    let (mut top, mut start) = (bounds.top(), 0);
+    for (line, written) in layout.line_layouts().iter().zip(text.split('\n')) {
+        let bottom = top + line.size(height).height;
+        if position.y < bottom {
+            let inside = position - point(bounds.left(), top);
+            return start + nearest_boundary(line, written, inside, height);
+        }
+        (top, start) = (bottom, start + written.len() + 1);
+    }
+    text.len()
+}
 
 /// Where a press fell, as the drawing knows it.
 pub(crate) enum Place {
@@ -110,9 +128,7 @@ pub(crate) fn point_lines(
 ) -> AnyElement {
     let text: Rc<str> = Rc::from(text);
     pointable(element, on_point, table, move |event| {
-        let at = layout
-            .index_for_position(event.position)
-            .unwrap_or_else(|near| near);
+        let at = nearest(&layout, event.position);
         Pointed {
             code: code.then(|| text.clone()),
             ..Pointed::at(Place::Lines {
@@ -140,11 +156,11 @@ impl Draw<'_> {
         })
     }
 
-    /// Drawn `inline`; a press finds its byte through `at`.
+    /// Drawn `inline`; a press finds its caret byte and the byte under it through `at`.
     pub(super) fn point_text(
         &self,
         element: AnyElement,
-        at: impl Fn(gpui::Point<gpui::Pixels>) -> usize + 'static,
+        at: impl Fn(gpui::Point<gpui::Pixels>) -> (usize, usize) + 'static,
         inline: &Inline,
     ) -> AnyElement {
         if self.hooks.on_point.is_none() {
@@ -152,8 +168,11 @@ impl Draw<'_> {
         }
         let inline = Rc::new(inline.clone());
         self.pointable(element, move |event| {
-            let at = at(event.position);
-            let link = inline.links.iter().find(|(range, _)| range.contains(&at));
+            let (at, under) = at(event.position);
+            let link = inline
+                .links
+                .iter()
+                .find(|(range, _)| range.contains(&under));
             Pointed {
                 link: link.map(|(_, url)| url.clone()),
                 ..Pointed::at(Place::Text(inline.clone(), at))

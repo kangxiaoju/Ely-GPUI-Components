@@ -122,7 +122,10 @@ fn room(node: &Node, text: &str) -> Range<usize> {
 
 /// Which of `sorted`, disjoint spans, holds `inner`.
 pub(super) fn holder(sorted: &[Range<usize>], inner: &Range<usize>) -> Option<usize> {
-    let at = sorted.partition_point(|span| span.start <= inner.start);
+    let at = sorted.partition_point(|span| {
+        crate::work::step(1);
+        span.start <= inner.start
+    });
     (at > 0 && inner.end <= sorted[at - 1].end).then(|| at - 1)
 }
 
@@ -207,6 +210,7 @@ fn verbatim(
         .map(|node| span(node))
         .collect();
     blocks.sort_by_key(|block| block.start);
+    crate::work::step(nodes.len());
     for node in nodes {
         let whole = span(node);
         let touches = |edge: bool| {
@@ -417,6 +421,7 @@ fn crossed(
     e: usize,
     format: InlineFormat,
 ) -> Result<(), EditRefusal> {
+    crate::work::step(nodes.len());
     for node in nodes {
         let whole = span(node);
         if matches!(node, Node::Text(_)) || whole.start < within.start || whole.end > within.end {
@@ -454,6 +459,7 @@ fn wrap(
 ) -> Result<Change, EditRefusal> {
     crossed(text, nodes, within, s, e, format)?;
     if merges(format) {
+        crate::work::step(nodes.len());
         for node in nodes.iter().filter(|node| styled(format, node)) {
             let whole = span(node);
             if whole.start < e
@@ -466,6 +472,7 @@ fn wrap(
         }
         crossed(text, nodes, within, s, e, format)?;
     }
+    crate::work::step(nodes.len());
     let mut holes: Vec<Range<usize>> = (nodes.iter())
         .filter(|node| styled(format, node) && s <= span(node).start && span(node).end <= e)
         .flat_map(|node| marks(node, text).expect("a styled node has marks"))

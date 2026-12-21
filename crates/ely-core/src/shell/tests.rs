@@ -1,4 +1,6 @@
 mod border;
+mod frame;
+mod hosted;
 mod status;
 mod title;
 mod zoom;
@@ -75,19 +77,19 @@ fn press(key: &str, cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
-fn the_switcher_switches_on_release_so_its_opener_stays_shut(cx: &mut TestAppContext) {
+async fn the_switcher_switches_on_release_so_its_opener_stays_shut(cx: &mut TestAppContext) {
     cx.update(Theme::init);
     let (desk, cx) = cx.add_window_view(|_, cx| Desk {
         root: cx.focus_handle(),
         open: false,
         enters_above: 0,
     });
-    cx.update(|_, cx| {
+    let opening = cx.update(|_, cx| {
         WindowManager::open("Notes", size(px(320.0), px(240.0)), cx, |_, cx| {
             cx.new(|_| Blank)
         })
-        .expect("a managed window");
     });
+    opening.await.expect("a managed window");
     settle(cx);
     cx.update(|window, cx| window.focus_next(cx));
     press("enter", cx);
@@ -96,6 +98,33 @@ fn the_switcher_switches_on_release_so_its_opener_stays_shut(cx: &mut TestAppCon
     press("enter", cx);
     assert!(!desk.read_with(cx, |desk, _| desk.open));
     assert_eq!(desk.read_with(cx, |desk, _| desk.enters_above), above);
+}
+
+#[gpui::test]
+async fn windows_opened_in_one_update_step_apart(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (first, second) = cx.update(|cx| {
+        let open = |cx: &mut gpui::App| {
+            WindowManager::open("Notes", size(px(320.0), px(240.0)), cx, |_, cx| {
+                cx.new(|_| Blank)
+            })
+        };
+        (open(cx), open(cx))
+    });
+    let (first, second) = (
+        first.await.expect("a window"),
+        second.await.expect("a window"),
+    );
+    let at = |handle: gpui::WindowHandle<Blank>, cx: &mut TestAppContext| {
+        handle
+            .update(cx, |_, window, _| window.bounds().origin)
+            .expect("an open window")
+    };
+    let (first, second) = (at(first, cx), at(second, cx));
+    assert!(
+        second.x > first.x && second.y > first.y,
+        "{first:?} then {second:?}"
+    );
 }
 
 struct Platformed;

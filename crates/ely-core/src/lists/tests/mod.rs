@@ -20,6 +20,7 @@ use crate::{
     theme::Theme,
 };
 
+mod body;
 mod editor;
 mod keys;
 

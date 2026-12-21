@@ -72,6 +72,7 @@ pub struct ToggleItem {
     icon: Option<IconName>,
     tooltip: Option<SharedString>,
     disabled: bool,
+    name: Option<SharedString>,
 }
 
 impl ToggleItem {
@@ -83,7 +84,14 @@ impl ToggleItem {
             icon: None,
             tooltip: None,
             disabled: false,
+            name: None,
         }
+    }
+
+    /// The name assistive technology reads, over label and tooltip.
+    pub fn name(mut self, name: impl Into<SharedString>) -> Self {
+        self.name = Some(name.into());
+        self
     }
 
     /// Its text.
@@ -117,7 +125,7 @@ type OnPress = Rc<dyn Fn(&mut Window, &mut App)>;
 fn toggle_face(
     id: ElementId,
     item: &ToggleItem,
-    on: bool,
+    (on, mixed): (bool, bool),
     size: ControlSize,
     compact: bool,
     press: Option<OnPress>,
@@ -138,15 +146,19 @@ fn toggle_face(
         false => item.tooltip.clone(),
     };
     let name = item
-        .label
+        .name
         .clone()
+        .or_else(|| item.label.clone())
         .or_else(|| item.tooltip.clone())
         .unwrap_or_else(|| item.value.clone());
     div()
         .id(id)
         .role(Role::Button)
         .aria_label(name)
-        .aria_toggled(on.into())
+        .aria_toggled(match (mixed, on) {
+            (true, _) => gpui::Toggled::Mixed,
+            (false, on) => on.into(),
+        })
         .debug_selector(move || format!("toggle {value}"))
         .flex()
         .flex_none()
@@ -164,11 +176,16 @@ fn toggle_face(
         .text_size(theme.text_size(text))
         .font_weight(FontWeight::MEDIUM)
         .text_color(fg)
-        .when(on, |face| face.bg(colors.active))
+        .when(on && !mixed, |face| face.bg(colors.active))
+        // Some of the selection has it: half the pressed fill.
+        .when(mixed, |face| face.bg(colors.active.opacity(0.5)))
         .map(|face| match press {
             None => face.unavailable(cx).opacity(0.45).cursor_not_allowed(),
             Some(press) => face
-                .when(!on, |face| face.hover(|style| style.bg(hover)))
+                .when(!on && !mixed, |face| face.hover(|style| style.bg(hover)))
+                .when(mixed, |face| {
+                    face.hover(|style| style.bg(colors.active.opacity(0.65)))
+                })
                 .cursor_pointer()
                 .tab_index(0)
                 .focus_ring(cx)
@@ -202,6 +219,7 @@ pub struct ToggleButton {
     id: ElementId,
     item: ToggleItem,
     on: bool,
+    mixed: bool,
     disabled: bool,
     size: ControlSize,
     on_toggle: Option<OnToggle>,
@@ -214,6 +232,7 @@ impl ToggleButton {
             id: id.into(),
             item,
             on,
+            mixed: false,
             disabled: false,
             size: ControlSize::default(),
             on_toggle: None,
@@ -223,6 +242,12 @@ impl ToggleButton {
     /// Its height and text size.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
+        self
+    }
+
+    /// Part of the selection has it: neither on nor off; a press turns it on.
+    pub fn mixed(mut self, mixed: bool) -> Self {
+        self.mixed = mixed;
         self
     }
 
@@ -241,15 +266,25 @@ impl ToggleButton {
 
 impl RenderOnce for ToggleButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let (on, toggle, value) = (self.on, self.on_toggle, self.item.value.clone());
+        let (on, mixed, toggle) = (self.on, self.mixed, self.on_toggle);
+        // Mixed presses to on, as Office does.
+        let next = mixed || !on;
         let press: OnPress = Rc::new(move |window, cx| {
-            log::info!("toggle {value}: {}", !on);
+            crate::info!("toggle: {}", next);
             if let Some(toggle) = &toggle {
-                toggle(!on, window, cx);
+                toggle(next, window, cx);
             }
         });
         let press = (!self.disabled).then_some(press);
-        toggle_face(self.id, &self.item, on, self.size, false, press, cx)
+        toggle_face(
+            self.id,
+            &self.item,
+            (on, mixed),
+            self.size,
+            false,
+            press,
+            cx,
+        )
     }
 }
 
@@ -353,7 +388,7 @@ impl RenderOnce for ToggleGroup {
                 let next = pressed(&self.selected, &item.value, self.multiple);
                 let change = self.on_change.clone();
                 let press: OnPress = Rc::new(move |window, cx| {
-                    log::info!("toggle group: {next:?}");
+                    crate::info!("toggle group: {} on", next.len());
                     if let Some(change) = &change {
                         change(&next, window, cx);
                     }
@@ -361,7 +396,7 @@ impl RenderOnce for ToggleGroup {
                 toggle_face(
                     (self.id.clone(), format!("toggle-{ix}")).into(),
                     item,
-                    on,
+                    (on, false),
                     self.size,
                     compact,
                     (!item.disabled).then_some(press),

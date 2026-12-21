@@ -16,6 +16,13 @@ pub enum Severity {
     Danger,
 }
 
+crate::logged_enum!(Severity {
+    Info,
+    Success,
+    Warning,
+    Danger
+});
+
 impl Severity {
     /// Its color in `colors`.
     pub fn color(self, colors: &Palette) -> Hsla {

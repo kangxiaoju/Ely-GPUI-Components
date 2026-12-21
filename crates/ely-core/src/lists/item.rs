@@ -32,6 +32,8 @@ pub struct ListItem {
     id: ElementId,
     title: SharedString,
     accessible_label: Option<SharedString>,
+    /// A custom layout drawn in place of the title, description and detail.
+    body: Option<AnyElement>,
     /// A field drawn in the title's place.
     editor: Option<AnyElement>,
     description: Option<SharedString>,
@@ -61,6 +63,7 @@ impl ListItem {
             id: id.into(),
             title: title.into(),
             accessible_label: None,
+            body: None,
             editor: None,
             description: None,
             accessible_description: None,
@@ -85,6 +88,12 @@ impl ListItem {
     /// Smaller theme typography and spacing for dense navigation lists.
     pub fn compact(mut self) -> Self {
         self.compact = true;
+        self
+    }
+
+    /// A custom body in place of the title, description, detail and editor column; the title stays the row's accessible name, and leading, trailing, selection, hover, press, disabled and ARIA behavior stay the row's. A body supersedes `editor`, `strong`, `quiet`, `struck` and `selectable_text`.
+    pub fn body(mut self, body: impl IntoElement) -> Self {
+        self.body = Some(body.into_any_element());
         self
     }
 
@@ -285,8 +294,9 @@ impl RenderOnce for ListItem {
                 })
             })
             .children(self.leading.map(|leading| div().flex_none().child(leading)))
-            .child(
-                div()
+            .child(match self.body {
+                Some(body) => div().flex_1().min_w_0().child(body).into_any_element(),
+                None => div()
                     .flex_1()
                     .min_w_0()
                     .flex()
@@ -314,8 +324,9 @@ impl RenderOnce for ListItem {
                         line("detail", text)
                             .text_size(theme.text_size(if self.compact { TextSize::Xs } else { TextSize::Sm }))
                             .text_color(colors.fg_subtle)
-                    })),
-            )
+                    }))
+                    .into_any_element(),
+            })
             .children(self.trailing.map(|trailing| {
                 div()
                     .flex_none()

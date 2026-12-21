@@ -47,6 +47,32 @@ pub enum Spot {
     },
 }
 
+crate::logged_enum!(DockSide {
+    Left,
+    Right,
+    Top,
+    Bottom
+});
+
+impl crate::primitives::Logged for Spot {
+    fn show(&self, f: &mut std::fmt::Formatter<'_>, display: bool) -> std::fmt::Result {
+        match self {
+            Self::Docked(side) => {
+                f.write_str("Docked(")?;
+                side.show(f, display)?;
+                f.write_str(")")
+            }
+            Self::Floating { x, y } => {
+                f.write_str("Floating(")?;
+                x.show(f, display)?;
+                f.write_str(", ")?;
+                y.show(f, display)?;
+                f.write_str(")")
+            }
+        }
+    }
+}
+
 /// A panel a dock holds.
 #[derive(Clone, Debug)]
 pub struct DockPanel {
@@ -179,7 +205,7 @@ impl Dock {
         if let Spot::Docked(side) = spot {
             self.active[side.index()] = Some(ix);
         }
-        log::info!("dock: {id} {from:?} -> {spot:?}");
+        crate::info!("dock: panel {} {:?} -> {:?}", ix, from, spot);
         cx.notify();
     }
 
@@ -255,7 +281,7 @@ impl Dock {
         self.spots = spots;
         self.active = active;
         self.sizes = layout.sizes.map(gpui::rems);
-        log::info!("dock: restored {} panel spots", layout.spots.len());
+        crate::info!("dock: restored {} panel spots", layout.spots.len());
         cx.notify();
         Ok(())
     }

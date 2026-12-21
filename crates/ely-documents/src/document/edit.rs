@@ -3,7 +3,7 @@ use std::ops::Range;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
 
 use super::{
-    DocumentEvent, MarkdownDocument, Open, TargetBlock,
+    DocumentEvent, EditRefusal, MarkdownDocument, Open, TargetBlock,
     cells::{self, Aim, Move},
 };
 use crate::{
@@ -341,6 +341,141 @@ impl MarkdownDocument {
         self.editor
             .update(cx, |editor, cx| editor.select(std::iter::once(at..at), cx));
         edit
+    }
+
+    /// Writes the open block's typing as one step, the block left open; the edit made.
+    pub(super) fn write_open(&mut self, cx: &mut Context<Self>) -> Option<(Range<usize>, usize)> {
+        let open = self.open.as_ref()?;
+        let text = self.editor.read(cx).text();
+        let written = Self::typed(open, text, cx);
+        let range = open.range.clone();
+        if text[range.clone()] == written {
+            return None;
+        }
+        let lead = match open.append {
+            true => joint(text).len(),
+            false => 0,
+        };
+        self.writes += 1;
+        let landed = self.editor.update(cx, |editor, cx| {
+            editor.edit([(range.clone(), written.clone())], cx);
+            editor.text().get(range.start..range.start + written.len()) == Some(written.as_str())
+        });
+        if !landed {
+            self.writes -= 1;
+            log::error!("markdown document: the editor refused a write-back");
+            return None;
+        }
+        log::info!("markdown document: block {range:?} written, still open");
+        if let Some(open) = self.open.as_mut() {
+            // An added block is now in the text.
+            (open.range, open.append) = (range.start + lead..range.start + written.len(), false);
+        }
+        Some((range, written.len()))
+    }
+
+    /// Backspace at an open paragraph's start joins it to the one above.
+    pub(super) fn join_back(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(open) = &self.open else {
+            return false;
+        };
+        let input = open.input.read(cx);
+        if open.append
+            || open.cell.is_some()
+            || !input.selection().is_empty()
+            || input.cursor() != 0
+        {
+            return false;
+        }
+        let here = self.block_at(open.range.start);
+        let Some(above) = here.checked_sub(1) else {
+            return false;
+        };
+        let paragraph = |ix: usize| self.parsed.blocks[ix].kind == TargetBlock::Paragraph;
+        if !paragraph(here) || !paragraph(above) {
+            return false;
+        }
+        let end = self.parsed.blocks[above].range.end;
+        // The whole file as it stands, typing included.
+        let text = self.editor.read(cx).text();
+        let whole = format!(
+            "{}{}{}",
+            &text[..open.range.start],
+            input.text(),
+            &text[open.range.end..]
+        );
+        let gap = end..open.range.start;
+        if whole.len() <= super::AT_ONCE {
+            let verdict = super::block::joins(&whole, gap);
+            self.join(above, end, verdict, window, cx);
+            return true;
+        }
+        if whole.len() > super::LARGEST_READ || self.editing {
+            let why = match self.editing {
+                true => EditRefusal::Busy,
+                false => EditRefusal::TooLong,
+            };
+            log::info!("markdown document: a join refused: {why:?}");
+            cx.emit(DocumentEvent::EditRefused(why));
+            return true;
+        }
+        log::info!(
+            "markdown document: a join reads {} bytes apart",
+            whole.len()
+        );
+        self.editing = true;
+        let taken = self.snapshot(cx);
+        cx.spawn_in(window, async move |document, cx| {
+            let verdict = cx
+                .background_spawn(async move { super::block::joins(&whole, gap) })
+                .await;
+            // The read ends with the document, window or not.
+            if document
+                .update(cx, |document, _| document.editing = false)
+                .is_err()
+            {
+                return log::info!("markdown document: dropped before its join landed");
+            }
+            let landed = document.update_in(cx, |document, window, cx| {
+                let focused = (document.open.as_ref())
+                    .is_some_and(|open| open.input.focus_handle(cx).is_focused(window));
+                let verdict = if document.mode == MarkdownMode::Preview {
+                    Err(EditRefusal::Preview)
+                } else if !focused || document.snapshot(cx) != taken {
+                    Err(EditRefusal::Changed)
+                } else {
+                    verdict
+                };
+                document.join(above, end, verdict, window, cx);
+            });
+            if landed.is_err() {
+                log::warn!("markdown document: the window closed before a join landed");
+            }
+        })
+        .detach();
+        true
+    }
+
+    /// Joins the open block onto `above`, or says why not.
+    fn join(
+        &mut self,
+        above: usize,
+        end: usize,
+        verdict: Result<(), EditRefusal>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Err(why) = verdict {
+            log::info!("markdown document: a join refused: {why:?}");
+            cx.emit(DocumentEvent::EditRefused(why));
+            return;
+        }
+        log::info!("markdown document: block {} joins the one above", above + 1);
+        // The write-back takes the gap with the block.
+        if let Some(open) = self.open.as_mut() {
+            open.range.start = end;
+        }
+        self.open(Some(above), Landing::At(end), true, window, cx);
     }
 
     /// Up past the open block's top, or down past it.

@@ -238,6 +238,12 @@ pub(crate) fn folds(buffer: &Buffer) -> Vec<(usize, usize)> {
     out
 }
 
+/// Foldable indentation blocks in `text`, as 0-based `(header, end)` lines.
+#[doc(hidden)]
+pub fn fold_ranges(text: &str) -> Vec<(usize, usize)> {
+    folds(&Buffer::new(text))
+}
+
 /// A bracket in the code, how deep it sits, and where its partner is when it has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Bracket {
@@ -261,6 +267,10 @@ pub(crate) fn brackets(buffer: &Buffer) -> Vec<Bracket> {
     for line in 0..buffer.lines() {
         let start = buffer.line_range(line).start;
         let text = buffer.line(line);
+        // A line with no bracket character adds none, so its lex is skipped.
+        if !text.contains(['(', ')', '[', ']', '{', '}']) {
+            continue;
+        }
         for (range, kind) in lex(text) {
             if kind != Kind::Mark {
                 continue;

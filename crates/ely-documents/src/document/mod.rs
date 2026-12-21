@@ -13,6 +13,7 @@ mod place;
 mod point;
 mod span;
 mod tables;
+mod task;
 #[cfg(all(test, feature = "test-support"))]
 mod tests;
 mod visual;
@@ -118,6 +119,8 @@ pub struct MarkdownDocument {
     open: Option<Open>,
     /// A left press that may select across blocks.
     drag: Option<span::Drag>,
+    /// Block reached by a left press, plus edit and typing counts: typewriter holds scroll until one changes, mode/look changes, or a left release leaves no selection.
+    kept: Option<(usize, u64, u64)>,
     /// A Shift selection's head, placed once drawn.
     aim: Option<span::Aim>,
     /// A dropped block's focus, for the document to take.
@@ -156,6 +159,8 @@ pub struct MarkdownDocument {
     on_link: Option<OnLink>,
     on_heading: Option<OnHeading>,
     on_context: Option<OnContext>,
+    /// Preview's task flips to undo, then to redo.
+    flips: task::Flips,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -227,11 +232,13 @@ impl MarkdownDocument {
             middle: None,
             typed: 0,
             centered: None,
+            kept: None,
             room: Pixels::ZERO,
             focus,
             pointing: false,
             pressed: 0,
             on_link: None,
+            flips: task::Flips::default(),
             on_heading: Some(on_heading),
             on_context: None,
             _subscriptions: subscriptions,
@@ -277,6 +284,7 @@ impl MarkdownDocument {
     /// Shows `mode` at the same line; an open block writes.
     pub fn set_mode(&mut self, mode: MarkdownMode, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
+        self.kept = None;
         log::info!("markdown document: {:?} to {mode:?}", self.mode);
         if !self.read_now(cx) {
             self.reparse(true, cx);

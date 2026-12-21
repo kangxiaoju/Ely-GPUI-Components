@@ -55,7 +55,7 @@ pub fn init(cx: &mut App) -> anyhow::Result<()> {
             missing.len()
         );
     }
-    log::info!("assets: the app's source loads all of Ely's files");
+    crate::info!("assets: the app's source loads all of Ely's files");
     assets::load_fonts(cx).context("ely: embedded fonts failed to register")?;
     // A build's features decide this, so a debug run settles it; the names of every family cost a Mac 50 ms a start.
     if cfg!(debug_assertions)
@@ -90,6 +90,7 @@ fn setup(cx: &mut App) {
         KeyBinding::new("shift-f6", FocusPrev, Some(FOCUS_CONTEXT)),
     ]);
     forms::bind_keys(cx);
+    layout::bind_edge_keys(cx);
 }
 
 #[cfg(all(test, feature = "test-support"))]

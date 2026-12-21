@@ -125,11 +125,7 @@ impl RenderOnce for HotkeyInput {
                                 ..stroke.clone()
                             }),
                         };
-                        log::info!(
-                            "hotkey input: {}",
-                            next.as_ref()
-                                .map_or("cleared".into(), |stroke| stroke.unparse(os))
-                        );
+                        crate::info!("hotkey input: {}", if next.is_some() { "set" } else { "cleared" });
                         window.blur(cx);
                         if let Some(on_change) = &on_change {
                             on_change(next, window, cx);

@@ -6,9 +6,9 @@ use ely_gpui_component::{
     theme::{ActiveTheme, ControlSize, Mode, Radius, TextSize, Theme},
 };
 use gpui::{
-    AnyElement, App, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, Window, div, point, prelude::*, px,
+    AnyElement, App, Context, DispatchPhase, FocusHandle, FontWeight, InteractiveElement,
+    IntoElement, MouseMoveEvent, ParentElement, Pixels, Render, ScrollHandle, SharedString,
+    StatefulInteractiveElement, Styled, Subscription, Window, canvas, div, point, prelude::*, px,
 };
 
 use crate::{Start, pages, probe::probe, ui::Story};
@@ -37,6 +37,10 @@ pub struct Gallery {
     scroll: ScrollHandle,
     /// Narrow check width, if any.
     narrow: Option<Pixels>,
+    /// Set by a capture: every pointer move the window takes is logged.
+    logs_moves: bool,
+    /// Whether the next render logs itself, so a capture's moves order against it.
+    marked: bool,
     _appearance: Subscription,
 }
 
@@ -58,6 +62,8 @@ impl Gallery {
             focus,
             scroll: ScrollHandle::new(),
             narrow: start.narrow.map(px),
+            logs_moves: false,
+            marked: false,
             _appearance: appearance,
         }
     }
@@ -74,6 +80,19 @@ impl Gallery {
     pub fn fresh(&mut self, cx: &mut Context<Self>) {
         self.pass += 1;
         cx.notify();
+    }
+
+    /// Logs every pointer move the window takes from now on, for a capture's record.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn log_moves(&mut self, cx: &mut Context<Self>) {
+        self.logs_moves = true;
+        cx.notify();
+    }
+
+    /// Logs the next render.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn mark(&mut self) {
+        self.marked = true;
     }
 
     /// Hands focus back to the window's root scope.
@@ -255,6 +274,26 @@ impl Gallery {
             .text_color(theme.colors.fg)
             .font_family(theme.font_family.clone())
             .text_size(theme.text_size(TextSize::Base))
+            .when(self.logs_moves, |root| {
+                root.child(
+                    canvas(
+                        |_, _, _| (),
+                        |_, _, window, _| {
+                            window.on_mouse_event(|event: &MouseMoveEvent, phase, window, _| {
+                                if phase == DispatchPhase::Capture {
+                                    log::info!(
+                                        "capture: a move to {:?}, window active {}",
+                                        event.position,
+                                        window.is_window_active()
+                                    );
+                                }
+                            })
+                        },
+                    )
+                    .absolute()
+                    .size_0(),
+                )
+            })
     }
 
     /// The page's demos, the story's alone, or why not.
@@ -289,6 +328,9 @@ impl Gallery {
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = &pages::ALL[self.page];
+        if std::mem::take(&mut self.marked) {
+            log::info!("capture: render of {}", page.slug);
+        }
         let body = match self.body(page, window, cx) {
             Ok(body) => body,
             Err(failure) => {
@@ -302,12 +344,13 @@ impl Render for Gallery {
         };
         if self.story.is_some() {
             let native = cfg!(not(target_family = "wasm"));
+            let width = window.viewport_size().width;
             return self
                 .root(cx)
                 .flex_col()
                 // Natively the traffic lights take the top 56: this band, then the padding.
                 .when(native, |root| {
-                    root.child(probe(REST, div().w_full().h(px(32.0))))
+                    root.child(probe(REST, div().w(width).h(px(32.0))))
                 })
                 .child(
                     on_axis(div().id(("story", self.pass)))
@@ -373,5 +416,38 @@ impl Render for Gallery {
                         ),
                 ),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, px};
+
+    use super::{Choice, Gallery, REST};
+    use crate::{Start, pages, probe::Probes};
+
+    #[gpui::test]
+    fn a_story_rests_the_pointer_on_a_band_as_wide_as_the_window(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            pages::install_i18n(cx);
+        });
+        let start = Start {
+            page: pages::find("primitives").unwrap(),
+            story: Some("text".into()),
+            choice: Choice::Light,
+            narrow: None,
+            window: None,
+            failure: None,
+        };
+        let window = cx.add_window(|window, cx| Gallery::new(start, window, cx));
+        cx.run_until_parked();
+        let width = window
+            .update(cx, |_, window, _| window.viewport_size().width)
+            .unwrap();
+        let rest = cx.update(|cx| Probes::get(REST, cx)).unwrap();
+        assert!(width > px(0.0));
+        assert_eq!(rest.size.width, width);
+        assert_eq!(rest.origin.x, px(0.0));
     }
 }

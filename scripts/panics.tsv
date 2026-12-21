@@ -147,11 +147,8 @@ crates/ely-core/src/platform/mac.rs	expect_used	NSWindow::standardWindowButton_f
 crates/ely-core/src/platform/mac.rs	panic	panic!("{what} runs on the main thread")	macos	AppKit's contract: these calls take a MainThreadMarker, and gpui runs the app on the main thread
 crates/ely-core/src/primitives/held.rs	expect_used	self.0.get_mut(&key).expect("a held asset is counted")	linux,macos,windows	a held asset is counted
 crates/ely-core/src/primitives/held.rs	expect_used	self.0.get_mut(&key).expect("a loaded asset is held")	linux,macos,windows	a loaded asset is held
-crates/ely-core/src/primitives/layer.rs	expect_used	LAYERS .with_borrow_mut(|layers| layers.pop()) .expect("a layer pops what it pushed")	linux,macos,windows	a layer pops what it pushed
-crates/ely-core/src/primitives/layer.rs	expect_used	layers .last_mut() .expect("a nested element prepaints in its layer")	linux,macos,windows	a nested element prepaints in its layer
-crates/ely-core/src/primitives/layer.rs	expect_used	layout.expect("the child laid out")	linux,macos,windows	the child laid out
-crates/ely-core/src/primitives/layer.rs	expect_used	self.child.as_mut().expect("a raised element lays out once")	linux,macos,windows	a raised element lays out once
-crates/ely-core/src/primitives/layer.rs	expect_used	self.child.take().expect("a raised element prepaints once")	linux,macos,windows	a raised element prepaints once
+crates/ely-core/src/primitives/layer.rs	expect_used	self.child.take().expect("a raised element lays out once")	linux,macos,windows	a raised element lays out once
+crates/ely-core/src/primitives/layer.rs	expect_used	self.layer.take().expect("a raised element prepaints once")	linux,macos,windows	a raised element prepaints once
 crates/ely-core/src/shell/columns.rs	panic	panic!( "column shell {:?}: column {ix} resizes, but no border lies toward a filling column", self.id )	linux,macos,windows	builder misuse: a resizable column with no filling column to drag toward
 crates/ely-core/src/tables/body.rs	expect_used	self .detail .clone() .expect("a detail line comes from a detail")	linux,macos,windows	a detail line comes from a detail
 crates/ely-core/src/tables/body.rs	expect_used	self.on_edit.clone().expect("checked")	linux,macos,windows	the `when` above draws this only with on_edit set
@@ -227,7 +224,7 @@ crates/ely-documents/src/document/lists.rs	expect_used	rest[..digits].parse().ex
 crates/ely-documents/src/document/mod.rs	expect_used	this.update(cx, |document, cx| document.reveal_at(at, window, cx)) .expect("a heading list lives in its document")	linux,macos,windows	a heading list lives in its document
 crates/ely-documents/src/document/parse.rs	expect_used	root .children() .expect("the root holds the blocks")	linux,macos,windows	the root holds the blocks
 crates/ely-documents/src/document/place.rs	expect_used	anchors.get(index).expect("an anchor per heading read")	linux,macos,windows	an anchor per heading read
-crates/ely-documents/src/document/point.rs	expect_used	document .update(cx, |document, cx| { // The open cell's padding keeps its typing. let open = match pointed.place { Place::Cell(cell) => document.open_cell(&block) == Some(cell), _ => false, }; match (button, open) { (MouseButton::Left, true) => document.cell_end(window, cx), (MouseButton::Right, true) => document.point_open(None, cx), (MouseButton::Left, false) => { document.open(ix, landing, true, window, cx); document.pressed_open(); } (MouseButton::Right, false) => document.point(ix, at, pointed, window, cx), _ => {} } }) .expect("a block's drawing lives in its document")	linux,macos,windows	a block's drawing lives in its document
+crates/ely-documents/src/document/point.rs	expect_used	document .update(cx, |document, cx| { // The open cell's padding keeps its typing. let open = match pointed.place { Place::Cell(cell) => document.open_cell(&block) == Some(cell), _ => false, }; match (button, open) { (MouseButton::Left, true) => document.cell_end(window, cx), (MouseButton::Right, true) => document.point_open(None, cx), (MouseButton::Left, false) => { document.open(ix, landing, true, window, cx); document.pressed_open(cx); } (MouseButton::Right, false) => document.point(ix, at, pointed, window, cx), _ => {} } }) .expect("a block's drawing lives in its document")	linux,macos,windows	a block's drawing lives in its document
 crates/ely-documents/src/document/point.rs	unreachable	unreachable!("{other:?} is no block outside MDX")	linux,macos,windows	{other:?} is no block outside MDX
 crates/ely-documents/src/document/tables.rs	expect_used	cell.children().expect("a cell holds inlines")	linux,macos,windows	a cell holds inlines
 crates/ely-documents/src/document/tables.rs	expect_used	cell.children().expect("a cell holds inlines")	linux,macos,windows	a cell holds inlines
@@ -279,7 +276,7 @@ crates/ely-documents/src/viewer.rs	expect_used	scroll .bounds_for_item(hit.page)
 crates/ely-editor/src/line.rs	expect_used	all.last_mut().expect("an editor keeps a cursor")	linux,macos,windows	an editor keeps a cursor
 crates/ely-editor/src/line.rs	expect_used	all.last_mut().expect("an editor keeps a cursor")	linux,macos,windows	an editor keeps a cursor
 crates/ely-editor/src/measure.rs	expect_used	starts .chain([(self.text.len(), self.layout.width)]) .min_by(|a, b| off(a.1).total_cmp(&off(b.1))) .map(|(at, _)| at.min(self.text.len())) .expect("the line end is always a stop")	linux,macos,windows	the line end is always a stop
-crates/ely-editor/src/row.rs	expect_used	self .marks .ghost .as_ref() .expect("a ghost row has its ghost")	linux,macos,windows	a ghost row has its ghost
+crates/ely-editor/src/measure.rs	expect_used	self .marks .ghost .as_ref() .expect("a ghost row has its ghost")	linux,macos,windows	a ghost row has its ghost
 crates/ely-editor/src/settings.rs	expect_used	serde_json::Number::from_f64(*value) .map(serde_json::Value::Number) .expect("a setting's number is finite")	linux,macos,windows	a setting's number is finite
 crates/ely-editor/src/settings.rs	expect_used	serde_json::to_string_pretty(&serde_json::Value::Object(map)).expect("settings serialize")	linux,macos,windows	a JSON object of plain values serializes
 crates/ely-editor/src/state.rs	expect_used	self.selections.last().expect("an editor keeps a cursor")	linux,macos,windows	an editor keeps a cursor

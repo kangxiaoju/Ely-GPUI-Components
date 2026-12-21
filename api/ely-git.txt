@@ -1,4 +1,11 @@
 impl core::clone::Clone for ely_git::Blame
+impl core::clone::Clone for ely_git::BlameAlignment
+impl core::clone::Clone for ely_git::BlameAuthor
+impl core::clone::Clone for ely_git::BlameColumn
+impl core::clone::Clone for ely_git::BlameLayout
+impl core::clone::Clone for ely_git::BlameTime
+impl core::clone::Clone for ely_git::BlameView
+impl core::clone::Clone for ely_git::BlameWidth
 impl core::clone::Clone for ely_git::Branch
 impl core::clone::Clone for ely_git::ChangeAction
 impl core::clone::Clone for ely_git::ChangeSection
@@ -7,6 +14,8 @@ impl core::clone::Clone for ely_git::Commit
 impl core::clone::Clone for ely_git::Conflict
 impl core::clone::Clone for ely_git::DiffLayout
 impl core::clone::Clone for ely_git::DiffLine
+impl core::clone::Clone for ely_git::DiffSide
+impl core::clone::Clone for ely_git::FindSpan
 impl core::clone::Clone for ely_git::GitTag
 impl core::clone::Clone for ely_git::GraphRow
 impl core::clone::Clone for ely_git::Half
@@ -21,10 +30,17 @@ impl core::clone::Clone for ely_git::StashAction
 impl core::clone::Clone for ely_git::Stretch
 impl core::clone::Clone for ely_git::Stroke
 impl core::clone::Clone for ely_git::Take
+impl core::cmp::Eq for ely_git::BlameAlignment
+impl core::cmp::Eq for ely_git::BlameAuthor
+impl core::cmp::Eq for ely_git::BlameColumn
+impl core::cmp::Eq for ely_git::BlameLayout
+impl core::cmp::Eq for ely_git::BlameTime
+impl core::cmp::Eq for ely_git::BlameWidth
 impl core::cmp::Eq for ely_git::ChangeAction
 impl core::cmp::Eq for ely_git::ChangeSection
 impl core::cmp::Eq for ely_git::Conflict
 impl core::cmp::Eq for ely_git::DiffLayout
+impl core::cmp::Eq for ely_git::DiffSide
 impl core::cmp::Eq for ely_git::GraphRow
 impl core::cmp::Eq for ely_git::Half
 impl core::cmp::Eq for ely_git::LineKind
@@ -34,6 +50,12 @@ impl core::cmp::Eq for ely_git::StashAction
 impl core::cmp::Eq for ely_git::Stroke
 impl core::cmp::Eq for ely_git::Take
 impl core::cmp::PartialEq for ely_git::Blame
+impl core::cmp::PartialEq for ely_git::BlameAlignment
+impl core::cmp::PartialEq for ely_git::BlameAuthor
+impl core::cmp::PartialEq for ely_git::BlameColumn
+impl core::cmp::PartialEq for ely_git::BlameLayout
+impl core::cmp::PartialEq for ely_git::BlameTime
+impl core::cmp::PartialEq for ely_git::BlameWidth
 impl core::cmp::PartialEq for ely_git::Branch
 impl core::cmp::PartialEq for ely_git::ChangeAction
 impl core::cmp::PartialEq for ely_git::ChangeSection
@@ -42,6 +64,7 @@ impl core::cmp::PartialEq for ely_git::Commit
 impl core::cmp::PartialEq for ely_git::Conflict
 impl core::cmp::PartialEq for ely_git::DiffLayout
 impl core::cmp::PartialEq for ely_git::DiffLine
+impl core::cmp::PartialEq for ely_git::DiffSide
 impl core::cmp::PartialEq for ely_git::GitTag
 impl core::cmp::PartialEq for ely_git::GraphRow
 impl core::cmp::PartialEq for ely_git::Half
@@ -56,7 +79,14 @@ impl core::cmp::PartialEq for ely_git::StashAction
 impl core::cmp::PartialEq for ely_git::Stretch
 impl core::cmp::PartialEq for ely_git::Stroke
 impl core::cmp::PartialEq for ely_git::Take
+impl core::default::Default for ely_git::BlameLayout
 impl core::fmt::Debug for ely_git::Blame
+impl core::fmt::Debug for ely_git::BlameAlignment
+impl core::fmt::Debug for ely_git::BlameAuthor
+impl core::fmt::Debug for ely_git::BlameColumn
+impl core::fmt::Debug for ely_git::BlameLayout
+impl core::fmt::Debug for ely_git::BlameTime
+impl core::fmt::Debug for ely_git::BlameWidth
 impl core::fmt::Debug for ely_git::Branch
 impl core::fmt::Debug for ely_git::ChangeAction
 impl core::fmt::Debug for ely_git::ChangeSection
@@ -65,6 +95,8 @@ impl core::fmt::Debug for ely_git::Commit
 impl core::fmt::Debug for ely_git::Conflict
 impl core::fmt::Debug for ely_git::DiffLayout
 impl core::fmt::Debug for ely_git::DiffLine
+impl core::fmt::Debug for ely_git::DiffSide
+impl core::fmt::Debug for ely_git::FindSpan
 impl core::fmt::Debug for ely_git::GitTag
 impl core::fmt::Debug for ely_git::GraphRow
 impl core::fmt::Debug for ely_git::Half
@@ -79,10 +111,17 @@ impl core::fmt::Debug for ely_git::StashAction
 impl core::fmt::Debug for ely_git::Stretch
 impl core::fmt::Debug for ely_git::Stroke
 impl core::fmt::Debug for ely_git::Take
+impl core::hash::Hash for ely_git::BlameColumn
+impl core::marker::Copy for ely_git::BlameAlignment
+impl core::marker::Copy for ely_git::BlameAuthor
+impl core::marker::Copy for ely_git::BlameColumn
+impl core::marker::Copy for ely_git::BlameTime
+impl core::marker::Copy for ely_git::BlameWidth
 impl core::marker::Copy for ely_git::ChangeAction
 impl core::marker::Copy for ely_git::ChangeSection
 impl core::marker::Copy for ely_git::Conflict
 impl core::marker::Copy for ely_git::DiffLayout
+impl core::marker::Copy for ely_git::DiffSide
 impl core::marker::Copy for ely_git::Half
 impl core::marker::Copy for ely_git::LineKind
 impl core::marker::Copy for ely_git::PullState
@@ -91,6 +130,12 @@ impl core::marker::Copy for ely_git::StashAction
 impl core::marker::Copy for ely_git::Stroke
 impl core::marker::Copy for ely_git::Take
 impl core::marker::StructuralPartialEq for ely_git::Blame
+impl core::marker::StructuralPartialEq for ely_git::BlameAlignment
+impl core::marker::StructuralPartialEq for ely_git::BlameAuthor
+impl core::marker::StructuralPartialEq for ely_git::BlameColumn
+impl core::marker::StructuralPartialEq for ely_git::BlameLayout
+impl core::marker::StructuralPartialEq for ely_git::BlameTime
+impl core::marker::StructuralPartialEq for ely_git::BlameWidth
 impl core::marker::StructuralPartialEq for ely_git::Branch
 impl core::marker::StructuralPartialEq for ely_git::ChangeAction
 impl core::marker::StructuralPartialEq for ely_git::ChangeSection
@@ -99,6 +144,7 @@ impl core::marker::StructuralPartialEq for ely_git::Commit
 impl core::marker::StructuralPartialEq for ely_git::Conflict
 impl core::marker::StructuralPartialEq for ely_git::DiffLayout
 impl core::marker::StructuralPartialEq for ely_git::DiffLine
+impl core::marker::StructuralPartialEq for ely_git::DiffSide
 impl core::marker::StructuralPartialEq for ely_git::GitTag
 impl core::marker::StructuralPartialEq for ely_git::GraphRow
 impl core::marker::StructuralPartialEq for ely_git::Half
@@ -114,6 +160,8 @@ impl core::marker::StructuralPartialEq for ely_git::Stretch
 impl core::marker::StructuralPartialEq for ely_git::Stroke
 impl core::marker::StructuralPartialEq for ely_git::Take
 impl ely_core::primitives::capability::Selectable for ely_git::CommitItem
+impl ely_editor::column::GutterColumn for ely_git::BlameView
+impl ely_git::BlameLayout
 impl ely_git::BlameView
 impl ely_git::BranchList
 impl ely_git::BranchSelector
@@ -171,9 +219,30 @@ impl gpui::element::RenderOnce for ely_git::ThreeWayMerge
 pub const ely_git::MARKER: usize
 pub ely_git::Blame::age: f32
 pub ely_git::Blame::author: gpui_shared_string::SharedString
+pub ely_git::Blame::avatar: core::option::Option<gpui_shared_string::SharedString>
 pub ely_git::Blame::commit: gpui_shared_string::SharedString
+pub ely_git::Blame::offset_minutes: i32
 pub ely_git::Blame::subject: gpui_shared_string::SharedString
+pub ely_git::Blame::timestamp: core::option::Option<jiff::timestamp::Timestamp>
 pub ely_git::Blame::when: gpui_shared_string::SharedString
+pub ely_git::BlameAlignment::Columns
+pub ely_git::BlameAlignment::Natural
+pub ely_git::BlameAuthor::Avatar
+pub ely_git::BlameAuthor::AvatarAndName
+pub ely_git::BlameAuthor::Name
+pub ely_git::BlameColumn::Author
+pub ely_git::BlameColumn::Date
+pub ely_git::BlameColumn::Subject
+pub ely_git::BlameLayout::alignment: ely_git::BlameAlignment
+pub ely_git::BlameLayout::author: ely_git::BlameAuthor
+pub ely_git::BlameLayout::author_width: ely_git::BlameWidth
+pub ely_git::BlameLayout::columns: alloc::vec::Vec<ely_git::BlameColumn>
+pub ely_git::BlameLayout::subject_width: ely_git::BlameWidth
+pub ely_git::BlameLayout::time: ely_git::BlameTime
+pub ely_git::BlameTime::Absolute
+pub ely_git::BlameTime::Relative
+pub ely_git::BlameWidth::Full
+pub ely_git::BlameWidth::Max(usize)
 pub ely_git::Branch::ahead: usize
 pub ely_git::Branch::behind: usize
 pub ely_git::Branch::current: bool
@@ -207,9 +276,16 @@ pub ely_git::DiffLayout::Split
 pub ely_git::DiffLayout::Unified
 pub ely_git::DiffLine::kind: ely_git::LineKind
 pub ely_git::DiffLine::new: core::option::Option<usize>
+pub ely_git::DiffLine::no_newline: bool
 pub ely_git::DiffLine::old: core::option::Option<usize>
 pub ely_git::DiffLine::text: gpui_shared_string::SharedString
 pub ely_git::DiffLine::words: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub ely_git::DiffSide::New
+pub ely_git::DiffSide::Old
+pub ely_git::FindSpan::current: bool
+pub ely_git::FindSpan::line: usize
+pub ely_git::FindSpan::range: core::ops::range::Range<usize>
+pub ely_git::FindSpan::side: ely_git::DiffSide
 pub ely_git::GitTag::commit: gpui_shared_string::SharedString
 pub ely_git::GitTag::message: core::option::Option<gpui_shared_string::SharedString>
 pub ely_git::GitTag::name: gpui_shared_string::SharedString
@@ -267,9 +343,15 @@ pub ely_git::Stroke::to: usize
 pub ely_git::Take::Both
 pub ely_git::Take::Ours
 pub ely_git::Take::Theirs
+pub enum ely_git::BlameAlignment
+pub enum ely_git::BlameAuthor
+pub enum ely_git::BlameColumn
+pub enum ely_git::BlameTime
+pub enum ely_git::BlameWidth
 pub enum ely_git::ChangeAction
 pub enum ely_git::ChangeSection
 pub enum ely_git::DiffLayout
+pub enum ely_git::DiffSide
 pub enum ely_git::Half
 pub enum ely_git::LineKind
 pub enum ely_git::PullState
@@ -280,12 +362,46 @@ pub enum ely_git::Take
 pub fn ely_git::Blame::clone(&self) -> Self
 pub fn ely_git::Blame::eq(&self, &Self) -> bool
 pub fn ely_git::Blame::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::BlameAlignment::clone(&self) -> Self
+pub fn ely_git::BlameAlignment::eq(&self, &Self) -> bool
+pub fn ely_git::BlameAlignment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::BlameAuthor::clone(&self) -> Self
+pub fn ely_git::BlameAuthor::eq(&self, &Self) -> bool
+pub fn ely_git::BlameAuthor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::BlameColumn::clone(&self) -> Self
+pub fn ely_git::BlameColumn::eq(&self, &Self) -> bool
+pub fn ely_git::BlameColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::BlameColumn::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn ely_git::BlameLayout::alignment(self, ely_git::BlameAlignment) -> Self
+pub fn ely_git::BlameLayout::author(self, ely_git::BlameAuthor) -> Self
+pub fn ely_git::BlameLayout::author_width(self, ely_git::BlameWidth) -> Self
+pub fn ely_git::BlameLayout::clone(&self) -> Self
+pub fn ely_git::BlameLayout::columns(self, impl core::iter::traits::collect::IntoIterator<Item = ely_git::BlameColumn>) -> Self
+pub fn ely_git::BlameLayout::default() -> Self
+pub fn ely_git::BlameLayout::eq(&self, &Self) -> bool
+pub fn ely_git::BlameLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::BlameLayout::new() -> Self
+pub fn ely_git::BlameLayout::subject_width(self, ely_git::BlameWidth) -> Self
+pub fn ely_git::BlameLayout::time(self, ely_git::BlameTime) -> Self
+pub fn ely_git::BlameTime::clone(&self) -> Self
+pub fn ely_git::BlameTime::eq(&self, &Self) -> bool
+pub fn ely_git::BlameTime::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::BlameView::clone(&self) -> Self
 pub fn ely_git::BlameView::current(self, usize) -> Self
+pub fn ely_git::BlameView::font_family(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_git::BlameView::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::BlameView::into_element(self) -> Self::Element
+pub fn ely_git::BlameView::layout(self, ely_git::BlameLayout) -> Self
 pub fn ely_git::BlameView::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::iter::traits::collect::IntoIterator<Item = usize>, impl core::iter::traits::collect::IntoIterator<Item = ely_git::Blame>) -> Self
 pub fn ely_git::BlameView::on_commit(self, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn ely_git::BlameView::refresh(&self, &mut gpui::window::Window, &mut gpui::app::App)
+pub fn ely_git::BlameView::render(&self, core::option::Option<usize>, gpui::geometry::Pixels, gpui::geometry::Pixels, gpui::geometry::Pixels, &gpui::window::Window, &gpui::app::App) -> gpui::element::AnyElement
 pub fn ely_git::BlameView::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_git::BlameView::sparse(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::iter::traits::collect::IntoIterator<Item = core::option::Option<usize>>, impl core::iter::traits::collect::IntoIterator<Item = ely_git::Blame>) -> Self
+pub fn ely_git::BlameView::width(&self, gpui::geometry::Pixels, gpui::geometry::Pixels, &gpui::window::Window, &gpui::app::App) -> gpui::geometry::Pixels
+pub fn ely_git::BlameWidth::clone(&self) -> Self
+pub fn ely_git::BlameWidth::eq(&self, &Self) -> bool
+pub fn ely_git::BlameWidth::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_git::Branch::clone(&self) -> Self
 pub fn ely_git::Branch::eq(&self, &Self) -> bool
 pub fn ely_git::Branch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -361,29 +477,56 @@ pub fn ely_git::DiffLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::f
 pub fn ely_git::DiffLine::clone(&self) -> Self
 pub fn ely_git::DiffLine::eq(&self, &Self) -> bool
 pub fn ely_git::DiffLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::DiffSide::clone(&self) -> Self
+pub fn ely_git::DiffSide::eq(&self, &Self) -> bool
+pub fn ely_git::DiffSide::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_git::DiffStat::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::DiffStat::into_element(self) -> Self::Element
 pub fn ely_git::DiffStat::new(usize, usize) -> Self
 pub fn ely_git::DiffStat::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_git::DiffViewer::adaptive_gutter(self, bool) -> Self
+pub fn ely_git::DiffViewer::blame(self, ely_git::DiffSide, ely_git::BlameView) -> Self
+pub fn ely_git::DiffViewer::change_rows(&self) -> alloc::vec::Vec<usize>
+pub fn ely_git::DiffViewer::code_folds(self, bool) -> Self
+pub fn ely_git::DiffViewer::find_spans(self, alloc::vec::Vec<ely_git::FindSpan>) -> Self
+pub fn ely_git::DiffViewer::fold_controls(self, bool) -> Self
+pub fn ely_git::DiffViewer::folded_code(self, impl core::iter::traits::collect::IntoIterator<Item = (ely_git::DiffSide, usize)>) -> Self
+pub fn ely_git::DiffViewer::font_family(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn ely_git::DiffViewer::font_size(self, f32) -> Self
+pub fn ely_git::DiffViewer::font_weight(self, gpui::text_system::FontWeight) -> Self
 pub fn ely_git::DiffViewer::from_stretches(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, alloc::rcs::rc::Rc<alloc::vec::Vec<ely_git::Stretch>>) -> Self
+pub fn ely_git::DiffViewer::gutter_strip(self, bool) -> Self
 pub fn ely_git::DiffViewer::headless(self) -> Self
+pub fn ely_git::DiffViewer::highlighter(self, ely_git::DiffHighlighter) -> Self
 pub fn ely_git::DiffViewer::hunk_action(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn ely_git::DiffViewer::hunk_headers(self, bool) -> Self
 pub fn ely_git::DiffViewer::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::DiffViewer::into_element(self) -> Self::Element
 pub fn ely_git::DiffViewer::layout(self, ely_git::DiffLayout) -> Self
+pub fn ely_git::DiffViewer::line_height(self, f32) -> Self
 pub fn ely_git::DiffViewer::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, &str, &str) -> Self
+pub fn ely_git::DiffViewer::no_newline_note(self, bool) -> Self
+pub fn ely_git::DiffViewer::on_close(self, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn ely_git::DiffViewer::on_code_fold(self, impl core::ops::function::Fn(ely_git::DiffSide, usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::on_layout(self, impl core::ops::function::Fn(ely_git::DiffLayout, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::on_line(self, impl core::ops::function::Fn(ely_git::Place, bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::on_open(self, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn ely_git::DiffViewer::on_split_ratio_change(self, impl core::ops::function::Fn(f32, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::open(self, impl core::iter::traits::collect::IntoIterator<Item = usize>) -> Self
 pub fn ely_git::DiffViewer::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_git::DiffViewer::scrollbar_style(self, bool, bool, ely_core::layout::scroll::ScrollbarVisibility) -> Self
 pub fn ely_git::DiffViewer::selected(self, impl core::iter::traits::collect::IntoIterator<Item = ely_git::Place>) -> Self
+pub fn ely_git::DiffViewer::show_caret(self, bool) -> Self
+pub fn ely_git::DiffViewer::split_ratio(self, f32) -> Self
+pub fn ely_git::DiffViewer::track_scroll(self, &gpui::elements::uniform_list::UniformListScrollHandle) -> Self
 pub fn ely_git::FileHistory::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::FileHistory::into_element(self) -> Self::Element
 pub fn ely_git::FileHistory::new(impl core::convert::Into<gpui::window::ElementId>, alloc::rcs::rc::Rc<alloc::vec::Vec<(ely_git::Commit, core::option::Option<(usize, usize)>)>>) -> Self
 pub fn ely_git::FileHistory::on_pick(self, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::FileHistory::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_git::FileHistory::selected(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn ely_git::FindSpan::clone(&self) -> Self
+pub fn ely_git::FindSpan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_git::GitBlameAnnotation::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::GitBlameAnnotation::into_element(self) -> Self::Element
 pub fn ely_git::GitBlameAnnotation::new(ely_git::Blame) -> Self
@@ -477,6 +620,7 @@ pub fn ely_git::result(&[ely_git::Region], &[core::option::Option<ely_git::Take>
 pub fn ely_git::stat(&str, &str) -> (usize, usize)
 pub mod ely_git
 pub struct ely_git::Blame
+pub struct ely_git::BlameLayout
 pub struct ely_git::BlameView
 pub struct ely_git::Branch
 pub struct ely_git::BranchList
@@ -493,6 +637,7 @@ pub struct ely_git::DiffLine
 pub struct ely_git::DiffStat
 pub struct ely_git::DiffViewer
 pub struct ely_git::FileHistory
+pub struct ely_git::FindSpan
 pub struct ely_git::GitBlameAnnotation
 pub struct ely_git::GitStatusBadge
 pub struct ely_git::GitTag
@@ -515,6 +660,7 @@ pub type ely_git::CommitInput::Element = gpui::view::ViewElement<ely_git::Commit
 pub type ely_git::CommitItem::Element = gpui::view::ViewElement<ely_git::CommitItem>
 pub type ely_git::CommitList::Element = gpui::view::ViewElement<ely_git::CommitList>
 pub type ely_git::ConflictResolver::Element = gpui::view::ViewElement<ely_git::ConflictResolver>
+pub type ely_git::DiffHighlighter = alloc::rcs::rc::Rc<dyn core::ops::function::Fn(&str, &gpui::app::App) -> alloc::vec::Vec<(core::ops::range::Range<usize>, ely_core::forms::text::highlight::Highlight)>>
 pub type ely_git::DiffStat::Element = gpui::view::ViewElement<ely_git::DiffStat>
 pub type ely_git::DiffViewer::Element = gpui::view::ViewElement<ely_git::DiffViewer>
 pub type ely_git::FileHistory::Element = gpui::view::ViewElement<ely_git::FileHistory>
@@ -527,7 +673,13 @@ pub type ely_git::StashList::Element = gpui::view::ViewElement<ely_git::StashLis
 pub type ely_git::TagList::Element = gpui::view::ViewElement<ely_git::TagList>
 pub type ely_git::ThreeWayMerge::Element = gpui::view::ViewElement<ely_git::ThreeWayMerge>
 pub use ely_git::Blame = ely_git::blame::Blame
+pub use ely_git::BlameAlignment = ely_git::blame::BlameAlignment
+pub use ely_git::BlameAuthor = ely_git::blame::BlameAuthor
+pub use ely_git::BlameColumn = ely_git::blame::BlameColumn
+pub use ely_git::BlameLayout = ely_git::blame::BlameLayout
+pub use ely_git::BlameTime = ely_git::blame::BlameTime
 pub use ely_git::BlameView = ely_git::blame::BlameView
+pub use ely_git::BlameWidth = ely_git::blame::BlameWidth
 pub use ely_git::Branch = ely_git::refs::Branch
 pub use ely_git::BranchList = ely_git::refs::BranchList
 pub use ely_git::BranchSelector = ely_git::refs::BranchSelector
@@ -541,11 +693,14 @@ pub use ely_git::CommitItem = ely_git::commits::CommitItem
 pub use ely_git::CommitList = ely_git::commits::CommitList
 pub use ely_git::Conflict = ely_git::merging::Conflict
 pub use ely_git::ConflictResolver = ely_git::merge::ConflictResolver
+pub use ely_git::DiffHighlighter = ely_git::viewer::DiffHighlighter
 pub use ely_git::DiffLayout = ely_git::viewer::DiffLayout
 pub use ely_git::DiffLine = ely_git::diff::DiffLine
+pub use ely_git::DiffSide = ely_git::viewer::DiffSide
 pub use ely_git::DiffStat = ely_git::badges::DiffStat
 pub use ely_git::DiffViewer = ely_git::viewer::DiffViewer
 pub use ely_git::FileHistory = ely_git::history::FileHistory
+pub use ely_git::FindSpan = ely_git::viewer::FindSpan
 pub use ely_git::GitBlameAnnotation = ely_git::blame::GitBlameAnnotation
 pub use ely_git::GitStatusBadge = ely_git::badges::GitStatusBadge
 pub use ely_git::GitTag = ely_git::tags::GitTag

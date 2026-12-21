@@ -95,9 +95,17 @@ fn shipped_components_show_no_fixed_english() {
     for (path, source) in SHIPPED {
         let code = source.split("#[cfg(test)]").next().unwrap_or(source);
         for (no, line) in code.lines().enumerate() {
+            // A line that starts with an Ely log call is a log line, as one with `log::` is.
+            let logs = [
+                "crate::info!(",
+                "crate::debug!(",
+                "crate::warn!(",
+                "crate::error!(",
+            ];
+            let logged = logs.iter().any(|call| line.trim_start().starts_with(call));
             let checks = ["assert", "panic!", "log::", ".expect(", "debug_selector"];
             let comment = line.trim_start().starts_with("//");
-            if comment || checks.iter().any(|check| line.contains(check)) {
+            if comment || logged || checks.iter().any(|check| line.contains(check)) {
                 continue;
             }
             let literals = |calls: &[&str]| -> Vec<&str> {

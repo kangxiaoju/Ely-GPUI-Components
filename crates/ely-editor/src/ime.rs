@@ -6,10 +6,7 @@ use gpui::{
 };
 
 use super::{
-    cursor::Selection,
-    layout::{Row, Shown},
-    measure::Measured,
-    state::CodeEditor,
+    cursor::Selection, layout::Shown, measure::Measured, moves::row_in, state::CodeEditor,
 };
 use crate::{
     forms::{from_utf16, to_utf16},
@@ -25,12 +22,13 @@ impl CodeEditor {
 
     fn bounds_at_offset(&self, offset: usize, window: &mut Window, cx: &Context<Self>) -> Option<Bounds<Pixels>> {
         let line = self.buffer.line_of(offset);
-        let row = self.frame.rows.iter().position(|row| *row == Row::Line(line))?;
         let text = self.row_text(line);
         let (shown, measured) = self.measured(line, window, cx);
         let column = shown.column(text, self.buffer.point(offset).1.min(text.len()));
+        let row = row_in(&self.frame.rows, line, column)?;
+        let (_, start, _) = self.piece(row)?;
         let scrolled = -self.scroll.0.borrow().base_handle.offset().y;
-        let origin = point(self.metrics.left + measured.x(column),
+        let origin = point(self.text_left() + measured.x(column) - measured.x(start),
             self.metrics.top + self.metrics.line * row as f32 - scrolled);
         Some(Bounds::new(origin, gpui::size(measured.x(column + 1) - measured.x(column), self.metrics.line)))
     }
@@ -103,17 +101,15 @@ impl CodeEditor {
         }
         let scrolled = -self.scroll.0.borrow().base_handle.offset().y;
         let row = ((position.y - metrics.top + scrolled) / metrics.line).floor();
-        let row = self.frame.rows.get(row.max(0.0) as usize)?;
-        let Row::Line(line) = *row else {
-            return None;
-        };
-        self.offset_in(line, position.x, window, cx)
+        let (line, start, end) = self.piece(row.max(0.0) as usize)?;
+        self.offset_in(line, (start, end), position.x, window, cx)
     }
 
-    /// The offset nearest window x on a line; none for a line the text has since lost.
+    /// The offset nearest window x on the row of `line` from shown column `piece.0`, to before `piece.1` when it wraps on; none for a line the text has since lost.
     pub(crate) fn offset_in(
         &self,
         line: usize,
+        piece: (usize, Option<usize>),
         x: Pixels,
         window: &Window,
         cx: &Context<Self>,
@@ -122,22 +118,35 @@ impl CodeEditor {
             return None;
         }
         let (shown, measured) = self.measured(line, window, cx);
-        let column = measured.column(x - self.metrics.left);
-        Some(
-            self.buffer
-                .offset(line, shown.back(self.row_text(line), column)),
-        )
+        let (start, end) = piece;
+        let last = end.map_or(usize::MAX, |end| end - 1);
+        let column = measured
+            .column(x - self.text_left() + measured.x(start))
+            .max(start)
+            .min(last);
+        let text = self.row_text(line);
+        // A press on a row that notes fill lands where its note sits.
+        let column =
+            (shown.caret(text, (start, last), column)).unwrap_or_else(|| shown.back(text, column));
+        Some(self.buffer.offset(line, column))
     }
 
     /// A line as drawn and laid out.
-    fn measured(&self, line: usize, window: &Window, cx: &Context<Self>) -> (Shown, Measured) {
+    pub(crate) fn measured(
+        &self,
+        line: usize,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> (Shown, Measured) {
         let text = self.row_text(line);
-        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx));
-        let family = cx.theme().mono_family.clone();
+        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx))
+            .with_tabs(self.options.tab);
+        let font = self.code_font(cx);
         let measured = Measured::new(
             &shown,
-            family,
+            font.family,
             self.metrics.size,
+            font.weight,
             self.metrics.advance,
             window,
         );
@@ -256,7 +265,25 @@ impl EntityInputHandler for CodeEditor {
         cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
         let range = self.byte_range(&range_utf16);
-        self.bounds_at_offset(range.start, window, cx)
+        let line = self.buffer.line_of(range.start);
+        let text = self.row_text(line);
+        let (shown, measured) = self.measured(line, window, cx);
+        let at = self.buffer.point(range.start).1.min(text.len());
+        // A caret sits before a note set in at it; a character draws after it and ends where the next caret sits.
+        let (column, next) = match range.is_empty() {
+            true => (shown.column(text, at), shown.column(text, at + 1)),
+            false => (shown.glyph(text, at), shown.column(text, at + 1)),
+        };
+        let row = row_in(&self.frame.rows, line, column)?;
+        let (_, start, _) = self.piece(row)?;
+        let metrics = self.metrics;
+        let scrolled = -self.scroll.0.borrow().base_handle.offset().y;
+        let origin = point(
+            self.text_left() + measured.x(column) - measured.x(start),
+            metrics.top + metrics.line * row as f32 - scrolled,
+        );
+        let wide = measured.x(next) - measured.x(column);
+        Some(Bounds::new(origin, gpui::size(wide, metrics.line)))
     }
 
     fn character_index_for_point(

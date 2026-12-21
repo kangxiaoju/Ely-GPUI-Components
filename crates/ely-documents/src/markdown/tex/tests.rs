@@ -148,3 +148,83 @@ fn a_note_in_a_markdown_link_frees_the_math_after_it() {
         assert_eq!(tex(source), ["y"], "{source:?}");
     }
 }
+
+#[test]
+fn github_math_runs_to_its_backtick_dollar() {
+    for (source, maths, text) in [
+        ("$`a^2`$", vec!["a^2"], ""),
+        ("$`erb!a$b!`$", vec!["erb!a$b!"], ""),
+        ("x $`a$b`$ y $c$", vec!["a$b", "c"], "x  y "),
+        ("$`a$b`$ and $`c$`$", vec!["a$b", "c$"], " and "),
+        ("$`a$b`$ and $`cd`$", vec!["a$b", "cd"], " and "),
+    ] {
+        let (found, written) = read(source);
+        let found: Vec<_> = found.into_iter().map(|(tex, _)| tex).collect();
+        assert_eq!(found, maths, "{source:?}");
+        assert_eq!(written, text, "{source:?}");
+    }
+    assert_eq!(read("$`a$b`$").0[0].1, 0..7, "the span covers both marks");
+}
+
+#[test]
+fn an_unclosed_github_open_leaves_dollars_as_they_read() {
+    untouched("$`a $b$");
+    untouched("`$`a$b`$`");
+}
+
+#[test]
+fn an_address_after_github_math_keeps_its_dollar() {
+    let root = tree("$`x`$https://example.invalid/a$b");
+    let mut nodes = Vec::new();
+    walk(&root, &mut nodes);
+    let urls: Vec<_> = (nodes.into_iter())
+        .filter_map(|node| match node {
+            Node::Link(link) => Some(link.url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(urls, ["https://example.invalid/a$b"]);
+    assert_eq!(tex("$`x`$https://example.invalid/a$b"), ["x"]);
+}
+
+#[test]
+fn many_github_formulas_read_in_one_pass() {
+    let source = "Text $`a$b`$ more.\n\n".repeat(800);
+    let started = web_time::Instant::now();
+    assert_eq!(tex(&source).len(), 800);
+    // One reread per pass, not per formula.
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn decoded_control_bytes_stay_as_written() {
+    let root = tree("$`x`$ [go](https://example.invalid/a&#1;b) ![a&#1;b](p.png)");
+    let mut nodes = Vec::new();
+    walk(&root, &mut nodes);
+    let mut seen = Vec::new();
+    for node in nodes {
+        match node {
+            Node::Link(link) => seen.push(link.url.clone()),
+            Node::Image(image) => seen.push(image.alt.clone()),
+            _ => {}
+        }
+    }
+    assert_eq!(seen, ["https://example.invalid/a\u{1}b", "a\u{1}b"]);
+}
+
+#[test]
+fn unclosed_github_opens_read_in_one_pass() {
+    let source = "$`abc123!".repeat(8000);
+    let started = web_time::Instant::now();
+    untouched(&source);
+    // One unclosed open ends the paragraph's search.
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(500),
+        "{:?}",
+        started.elapsed()
+    );
+}

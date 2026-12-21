@@ -506,3 +506,251 @@
 | G24 | 1 | PASS | five replies name the right commits; #7 and #15 closed; #5, #6 and #17 merged |
 | G25 | 1 | FAIL | `cargo update` also moved windows-sys edges on 9 packages beside rustix |
 | G25 | 2 | PASS | the lock changes rustix's version and checksum alone; 1.1.6 is the fixed release |
+| T61a | 1 | FAIL | the `drag_region` rule in ely-core's AGENTS.md still says `block_mouse_except_scroll` is not enough, untrue once the topmost window control wins the hit test; CHANGELOG and ADR 0067 name Linux and macOS alone, though the rev also changes Windows and gpui itself beyond the two fixes |
+| T61a | 2 | PASS | the rule's reason follows the hit test at 95b1ddd; CHANGELOG and ADR 0067 name what an app notices, each against its commit. Logged: one rev is written in 15 places with no check holding them together; EdgePanel's tests make their own MouseExited; X11 and Wayland clipboard reads, IME and the Windows key mapping have no test here |
+
+## T68a, 2026-12-07 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL at dec98c32: two rows of the lead's shortened table lacked main commits and paths (the three merges in one line; 4f6e80ff). The reviewer found nothing to port. Round 2, PASS: the developer's own rows hold them.
+
+## T74a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL at b05f7b1e: `holder` counted once per call, the autolink trim's parenthesis recount and a per-cell reparse of every definition sat outside the counter; the clock list missed `ely-desktop`'s tray and watcher deadlines. Round 2, FAIL at 181ec1b1: the lint left out `Parser::new_with_broken_link_callback`; the list counted seven places as seven tests. Round 3, PASS at a6d35168: the third constructor refused, eleven tests named, and each round-1 regression put back on Omarchy failed its test (16048001 then 256192001 steps; 33697848 then 537444408; 12527848 then 205402928).
+
+## T77a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, PASS on the working tree over 5c8e02f9: `Cargo.lock` and `scripts/verify/Cargo.lock`, the two tracked locks, hold serde, serde_core and serde_derive at 1.0.230; a parsed comparison shows their versions and checksums are the only fields changed; `cargo deny check` ok; `cargo verify` exit 0.
+
+## T66a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
+
+Rounds 1 and 2 ran on `cindy/serene-hodgkin` (09ae803e and d9c6bbfb fix them). Round 3, FAIL at f99faacd: a code block under a hidden div keeps a layout with no bounds, so a press panics and Copy takes hidden code (`render/select.rs:147`); a seat cloned past its frame stays writable until the next gather (`render/select.rs:95`). Pushed by the three-round rule; T66b holds both.
+
+## T66b, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL: a hidden body's seat never closed. Round 2, FAIL: an owner's `App::defer` queued before Ely's close refilled the seat. Advisor (b): the draw's end is not observable from Ely; a seat is a one-shot token per frame. Round 3, FAIL on the working tree over c383ce9c: the refill path is closed for visible and hidden bodies; `prepainted`'s rustdoc names the wrong trigger for the panic (a layout accepted before it has bounds). Pushed by the three-round rule.
+
+## T73a, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL at c085147a: Criterion's shared staging path let a failed sample write pass as an earlier run's. Round 2, FAIL at daee0e33: a nested checkout with no `Cargo.toml` was taken as base, and Cargo used head's manifest. Round 3, PASS at 5c8e02f9: each side builds through its own `--manifest-path`; 26 script tests on Windows and Omarchy; a same-commit comparison of 112 timings exits 0. `bench` then passed three attempts in a row on the unchanged cc1dca00 (run 48187272736).
+
+## T69a, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL on the working tree over 34668edd: no snapped measurement; the innermost row and column of the bottom and right grips took a press without resizing (`resize_edge`'s strict `>`); the note called Ely's inset #24's Linux half. Round 2, FAIL: the snapped measurement still missing; the new test sampled band corners, each also in the top or bottom grip, so a right-edge revert passed. Advisor (b): test that a point lies in a grip exactly when it resizes, over a lattice and all 16 tilings; move the snapped measurement to T69b, since at this pin gpui reports `Server` on Windows and T69a changes nothing there. Round 3, PASS: reverting the right comparison alone gives 416 mismatches, the bottom alone 576; snapped geometry stays unverified, held by T69b.
+
+## T69b, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL at 744f50fa: no snapped measurement; the first capture caught another window over Frosted; a press on a resize edge reached the app first; the bounds saved for leaving fullscreen were not refit. Round 2, FAIL at ff4ee938: `refit_frame` measured `border_offset` while fullscreen and leaving fullscreen never refreshed it, so the restored bounds were wrong. Advisor (b): the cache holds the restored frame but `update` measures any state, maximized too; set it by the rectangle's arithmetic, and keep non-resizable windows out. Round 3, FAIL at b219c592: the guard reads the requested `is_resizable`, and a `WindowKind::PopUp` keeps it true without `WS_THICKFRAME`, so a blurred popup with no title bar is refit and gets synthetic resize bands (`window.rs:1015`, `events.rs:1046`). Marked [!]; the fix is T69c.
+
+## T69c, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL at d6f05102/21d46076: the test held `window_style` alone, not the guards. Round 2, FAIL at f26a6486: the test built its own eligibility, so creation's hand-assigned `sizing_frame: params.is_resizable` would pass it. Advisor (b): the flag is a second derivation beside the style; remove it and keep the style `WM_NCCREATE`'s `CREATESTRUCTW` reports, which is the style `CreateWindowExW` was given. Round 3, PASS at 0a828137: the four guards read the stored style; the test runs `sheds_frame` on the style creation computes; no live popup exercised.
+
+## T67a, T67b, T67c, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Merged PR #28's head adfacc42 as 56fadde3; e0bd6469 made the older mouse reports one-based. Round 1, FAIL at e0bd6469: legacy repeats dropped; bound Tab wrote literal bytes under all-key reporting; Option and Cmd's macOS mappings on every host; alternates for ASCII letters alone; a release outside the grid lost, and one flag for two buttons; legacy motion untested; FocusIn missed for a grid focused before its first draw. Round 2, FAIL at b439d094: a held bound Tab encoded each repeat as a press; Linux gpui reports Ctrl+Shift+= as "+" with Shift cleared; motion trusted the event's pressed button over the grid's own; the render fallback read gpui's retained focus while the window was inactive. Advisor (b): bind Tab to NoAction so the key listener keeps `is_held`; record the Linux alternate as a limit (T67d); report a drag only for a captured button; seed focus once, gated on the window being active. Round 3 at 4b679de7: T67b and T67c PASS; T67a FAIL, under `CSI > 3 u` an unmodified Enter, Tab or Backspace drops its repeats (`keys.rs:269`). T67a marked [!]; the fix is T67e.
+
+## T67e, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, PASS at 5d83c244: under flags 3 an unmodified Enter, Tab and Backspace send CR, HT and DEL on press and repeat and nothing on release; a modified one repeats as a key. Modified releases follow kitty's protocol note, not its encoder, which sends Shift-Enter's release (`CSI 13;2:3u`) under flags 3.
+
+## T79, 2026-12-09
+
+- Round 1, 3596a15e: PASS. `api/ely-terminal.txt:177` is the signature `scripts/api.py` printed on run 48268170456, at its place; `git diff --unified=0 2d6fb87b 3596a15e -- api/` adds that line alone; the TASKS line names `input.rs:375`. Linux proof: `api` on run 48272478733.
+
+## T70a, 2026-12-09
+
+- Round 1, df61a1ff: FAIL. A further row drew its cut text from column 0, so its origin went negative; the wrap counted characters from the line's start at each boundary, quadratic, and wrapped every line again each frame. Fixed in fdbfaed8.
+- Round 2, fdbfaed8: FAIL. Each piece was shaped on its own while carets and washes came from the whole line; DirectWrite's tab stops count from each layout's start, so "abc	Z" wrapped before the tab put Z's caret three columns off. Advisor (b): one layout per line, option A. Fixed in 7b6cafea.
+- Round 3, 7b6cafea: FAIL, so `[!]`. `Measured` builds its font from the family alone while the drawn `StyledText` inherits the window's text style, so an italic parent shapes wider than the layout that set breaks, clips and carets (`measure.rs:25`, `line.rs:364`). The wrap cache keys on shown text and the matched pair, so a note that changes font, an inlay replaced by ghost text of the same words, keeps stale breaks (`view.rs:350`).
+
+## T70b, 2026-12-09
+
+- Round 1, 32455d2f: FAIL. A note filling a wrap row sent Down back to the note's anchor on the row above, in a loop; a press on a row opening inside a note did the same. Find revealed the match's exclusive end, which at a wrap boundary is the next row. Fixed in 8fe74e9e.
+- Round 2, 8fe74e9e: FAIL. Home and End judged the row edge by shown columns, so past a note neither reached the line edge; find revealed the last character's caret row, not its glyph row. Advisor (b): a row's carets are a set of offsets; a caret sits before a note, its character after. Fixed in c2609586.
+- Round 3, c2609586: FAIL, so `[!]`. Reveal and the IME's bounds read wrap starts from the last drawn frame while the text is current, so after `set_text` or a composition before the next draw they place a row from stale breaks (`moves.rs:270`, `edit.rs:474`, `ime.rs:251`).
+
+## T70c, 2026-12-09
+
+- Round 1, e63fbbf0: FAIL. The number test checked which rows had a number, not its value; the story note and #25 reply said wrap off restores horizontal scroll, which the editor has not; CHANGELOG bounded the stale-frame limit to one row. Fixed in c418fb47, copy by the writer.
+- Round 2, c418fb47: PASS.
+
+## T80 to T82, 2026-12-09
+
+PRs #32, #33 and #34, reviewed as one batch.
+
+- Round 1, 4852a812: T81 PASS. T80 FAIL: the grid's base font was always 400 upright, so #32's rule never reached a light or italic face. T82 FAIL: the docs promised the program ends and the PTY is released; a queued exit still reached subscribers; the test did not watch the program. Fixed in 5f252bbd, copy by the writer in e8d02c91.
+- Round 2, e8d02c91: T80 PASS. T82 FAIL: the test found the program by a /proc snapshot that could race; its 10 s ceiling was not named; the docs still promised no exit is reported and the PTY is released. Advisor (b): narrow the promise to what shutdown does, take the pid from the Pty, name the wait. Fixed in c0a88a1b and b75e31c5, copy by the writer.
+- Round 3, b75e31c5: T82 PASS.
+
+## T75c, 2026-12-09
+
+- Round 1, 080676f9: PASS.
+
+## T67d, 2026-12-09
+
+The item stays open: the fix waits on the owner. Reviewed: the finding, the note and `keys.rs`'s comments.
+
+- Round 1, 354a7656: FAIL. The literal counts were text matches, not `Keystroke` literals that would name a field; the item still scoped the fix to Linux and did not tell source reading from a live keypress. Fixed in 345a4864.
+- Round 2, 345a4864: PASS.
+
+## T72a, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL on the working tree over 80f1f658: host runs at 323f5f7c against CI at 80f1f658 under an exact-head criterion; Omarchy's wasm32 evidence missing; `tasks/github.md` left out of the changed files; stale CI text; 323f5f7c's cancelled jobs misdescribed; #25 overstated; the T66a, T66b, T67 and T69b debt stale or misassigned. Round 2, FAIL on the working tree: the host clause named 354a7656, not 323f5f7c; T69b listed one of five open checks. Advisor (b): the text was written from memory, not from the records. Round 3, FAIL on the working tree: the table said verify reads `tasks/*.md` only for a warning, but `stories.py` and `stability.py` read `tasks/ch*.md`, `tasks/stability.md` and `tasks/signoffs/`. Pushed by the three-round rule.
+
+## T84 to T86, 2026-12-10
+
+PRs #35, #36 and #37 by icefery, merged in number order on `main`, reviewed as one batch.
+
+- Round 1, fbc7c694: T84 PASS. T85 PASS. T86 FAIL: a `LEADING_WIDE_CHAR_SPACER` at a wrapped row's end counted in the column sentinel, so a link ran into the blank column. Fixed in a7469760, with a failing test first and copy by the writer.
+- Round 2, a7469760: T86 PASS. `cargo verify` exit 0 on Windows.
+
+## T87, 2026-12-11
+
+Issue #38, typewriter centring under a held press.
+
+- Round 1, 54858361: FAIL. A release before the next redraw was lost; a mode switch stranded `held`; a right release cleared it; `kept` revived on returning to a block and wrote `centered`. Fixed in 2ee2a3dd.
+- Round 2, 2ee2a3dd: FAIL. Any left release in the window could set `kept`; the edit and typing stamp did not cover a lost release and let typing centre mid-press; on Wayland a move after a right click ended the hold. Advisor (b): the document mirrored the button; one field, set by a press, ended by data. Fixed in 3a952a65.
+- Round 3, 3a952a65: FAIL. A press that writes back the previous block bumps `edits` after its own stamp, so the held press centres; a text over 128 KiB opens the pressed block later without the stamp. Marked [!] by the three-round rule.
+
+## T88 and T89, 2026-12-11
+
+Issue #39, a Visual press before a closing `。`; PR #40, `CodeEditor::read_only_notice`.
+
+- T89, round 1, 22a254d8: PASS. Only the banner's construction is gated; the editor keeps its Tab stop and its edit guard.
+- T88, round 1, 22a254d8: FAIL. The rounded byte also fed the link hit test, so the right half of a link's last glyph lost the link; grapheme edges taken from the glyph byte broke a ligature and could land inside a split cluster. Fixed in f07fb339.
+- T88, round 2, f07fb339: FAIL. gpui can wrap a row inside a grapheme, and the Err arm returned that byte unchecked. Advisor (b): gpui answers in glyph starts and each path trusted that byte as a caret stop; raise the Err arm to a boundary, not by the nearer-by-x choice. Taken. Fixed in 379f0874.
+- T88, round 3, 379f0874: PASS. The test shaper makes no ligatures; no test claims that case.
+- T90, round 1, d6dc07a5: FAIL. A `Pixels-accepted:` line would accept the next push's comparison, against 0d9ec566, unscoped; it cannot reach the failed one. Dropped in fa6d58d6.
+- T90, round 2, fa6d58d6: PASS. Only `ab_glyph` and `owned_ttf_parser` move in `Cargo.lock`, version and checksum.
+
+## T91, 2026-12-11
+
+ely-gpui-pre `0.3.16` head 574a5d65, the Wayland `wl_seat` fix.
+
+- Round 1, bd65153f: FAIL. CHANGELOG.md's Wayland sentence claimed input on every compositor with extra seats; the patch picks the first seat by interface and version before capabilities, so it stops later seats replacing the first seat's pointer and keyboard and no more. Fixed in 526c41e9.
+- Round 2, 526c41e9: PASS. `Cargo.lock` changes only the five sources; every live pin names the new rev.
+
+## T92, 2026-12-12
+
+The ELYTerminal issue naming ely-gpui-pre 574a5d65.
+
+- Round 1, the draft: FAIL. `wayland.rs` lies beside the `wayland/` folder; the input loss is ElyOffice #220's, where `Cua-Agent-2` replaced both slots, not every setup's; the limit is the first seat at a supported version.
+- Round 2: PASS. Opened as ELYTerminal#157.
+
+## T93–T95, 2026-12-13
+
+PRs #41 (DiffViewer display toggles), #42 (Dialog size and close button) and #43 (find box replace field), merged together.
+
+- Round 1, 43ed59fe: T93 FAIL, the hunk-header render test never checked headers and the fixture set every flag itself, so the defaults test skipped the constructor; two unrelated `let` moves. T94 FAIL, blocker: a wrapping title kept its full width beside the new X and pushed it out of a narrow card; no test held a capped size or a fixed-height body that scrolls. T95 PASS.
+- Round 2, 65ed2eb9: T93 PASS, a selector on the hunk header row, optional fixture flags, the `place` move reverted; two mutations fail. T94 FAIL, the fixed-height test never scrolled the body.
+- Round 3, 101ea211: T94 PASS, the test scrolls the body 300 px; a clipping mutation fails it.
+
+## T96a, 2026-12-13
+
+Issue #44: all of `ely-core` logs through its own macros, which take only `Logged` values; clippy bans `log`'s macros there.
+
+- Round 1, fc78641a: FAIL. Blockers: a raw `ElementId` can carry a host's name or path, and PathInput now logged one; the macOS share and eye-dropper lines passed an `anyhow::Error` (and a hex `String`) and failed to build; `&'static str` and a string's bytes through the slice impl passed the check. Needs fix: `emit` was a raw entry point, and `Logged` promised nothing about what a custom `Debug` writes.
+- Round 2, 177e7d39: FAIL. Blocker: `forms::choose`, `forms::browse` and `system_zone` took a word from their caller and logged it. Needs fix: a derived `Debug` on an enum bypassed a `Logged` field's `show`; the CHANGELOG claimed more than the compiler enforces. Resolved: ids write as a hash through every wrapper, slices take only `Listed` numbers and sizes, clippy refuses `emit` outside `logged_at!`, the macOS lines carry no text.
+- Round 3, 6c9442da: FAIL on the CHANGELOG line alone; both code findings resolved (the three functions take no word to log, `show` has no default, `logged_enum!` lists unit variants, `Spot` writes its fields through `show`). The writer's narrowed line came after the round, in 3b48cad7, and is not reviewed: the item stays open on it.
+
+## T97, 2026-12-13
+
+T96a's renamed log lines failed the shipped-copy test on CI.
+
+- Round 1, cb4f9818: FAIL. The skip list named the four macros, so a tooltip whose text names one went unscanned.
+- Round 2, 3972d051: FAIL. The line was cut at the first macro name, inside a string too, so `.tooltip("crate::info!(this) records …")` lost its words.
+- Round 3, a54ba1a2: FAIL. The quote count read a `'"'` character literal and a string ending in an escaped backslash wrongly. Marked [!]; the version pushed after it, at the reviewer's suggestion, skips only a line that starts with an Ely log call and is not reviewed.
+
+## T98–T99, 2026-12-14
+
+PRs #45 (a terminal, a diff and an editor each choose their typography) and #46 (`Terminal::program_title`), merged together; the lead first added a check that refuses a size or leading of zero, below zero or NaN, which had crashed the terminal.
+
+- Round 1, d7e25fad: FAIL. Blockers: both new terminal stories imported `Terminal` on wasm, where it is not built; a positive leading such as 0.01 still rounded a cell to 0 px and crashed the terminal. Needs fix: a cell-only change never reached the PTY, since `resize` returned on unchanged rows and columns; the diff test passed with the builders as no-ops; the CHANGELOG named the theme's leading for the editor's 1.6, a gutter that only widens, and a host's initial title.
+- Round 2, b8eaa2ec: FAIL. Blocker: `line_height(f32::MAX)` made an infinite row. Needs fix: the PTY test reads `sent_cell`, not the PTY; the two stories, now native only, have no site captures. Resolved: the wasm gate, the hairline floor, the re-sent cell, the diff test, the copy.
+- Round 3, 861fb30e: FAIL. Blocker: two accepted values of 1e19 still overflow a later row's offset (`paint.rs:75`, the diff's list extent). Needs fix, unchanged from round 2: the PTY test, the site captures (`scripts/shots.py` crops a macOS 2× window; a Windows run here cut the stories, so they wait for the owner's Mac). T99's title behaviour and copy hold. Marked [!].
+
+## T101, 2026-12-15
+
+PR #47 (a diff viewer washes search hits), merged; the lead first made a span reversed, past its line or inside a character logged and left unwashed, which had crashed the viewer.
+
+- Round 1, df1d014a: FAIL. Blockers: `FindSpan::row` was the viewer's private row index, which a host cannot compute (hunk headers, fold rows and no-newline notes take rows); a plain hit overlapping the current one could cover it, as washes layered by start offset. Needs fix: no test pinned a valid hit to its drawn row and pane. Registered: a host's own `DiffLine::words` reached gpui unchecked (before PR #47).
+- Round 2, 6b0ecf54: PASS. A hit names its side and that side's line number; fixed layers (syntax, words, hits, current hit, selection); painted-quad tests per row and pane, each failing under its mutation; words take the same check. Nit: TASKS' wording, fixed.
+
+## T102–T109, 2026-12-15
+
+PRs #48–#55 (icefery), merged; before review the lead made an OSC 8 link open only `http`, `https` or `file` (a protocol handler had opened like a URL) and logged a failed search.
+
+- Round 1, 8e748f9b: T104, T105 PASS; the rest FAIL. Blockers: an unbounded `tab_size` overflowed capacity; the IME's box for a tab ran past a hint after it; a find's current match was kept by its ordinal, naming another match after output; a link the view's edge cut was offered truncated. Needs fix: the gallery's custom-body row took a click the keyboard could not; a new cell height kept the old hover; the process id test skipped Windows and an ended program kept its id. Registered: a pressable `ListItem` is no Tab stop (T110, before PR #49).
+- Round 2, 32e89642: T103, T104, T105, T106, T108 PASS. FAIL: `tab_size(257)` panicked, a breaking precondition; the edge guard asked for whitespace and hid whole links a quote ends; a step trusted the Wakeup to mark matches stale, and every dirty draw scanned the whole history under the grid's lock.
+- Round 3, 7ab401fa, the last: T102 PASS. FAIL: T107, a URL cut inside its scheme at the top edge was offered as a path; T109, a draw searching only the rows in view lit whole words the edge cut and left a find with no match at a count of zero, so the find box could not step.
+- After round 3, 7919b706, not reviewed: scheme starts join the edge probes, with a test failing under each; a draw searches the whole grid again, as round 1 did, with a failing-first test for a first match. Left for the owner: a dirty draw scans the whole grid under the lock (8–13 ms over 10,000 lines in release).
+
+## T100, 2026-12-16
+
+- Round 1, a8565ad5 with ely-gpui-pre d5b4fb10: the five baselines match crates.io and the 83 replays match their 0.3.16 commits. FAIL: the Kit guide's `gpui-kit = "0.12"` and README's Kit 0.13.0 named Kits on `gpui-pre`; ElyOffice's deny failed on a second ashpd and zbus (oo7 0.7) and two stale skips; ElyOffice's compatibility list still named gpui-pre. Needs fix: ElyOffice's standing rules and UPSTREAM.md, T100's owner clause.
+- Round 2, ely-gpui-pre c8ea0b55 (oo7 0.6): every round-1 finding fixed; FAIL on T111 alone, ELYTerminal's lock still held the local path sources.
+- Round 3, T111, ElyOffice 1046ce20 and ELYTerminal 69d30fb (Ely bf1d9a19): the move PASS, locks `--locked` at c8ea0b55 and bf1d9a19, each vendored patch still used, ELYTerminal `cargo verify` exit 0. FAIL on the texts alone: ELYTerminal's TASKS.md check is left for its lead, not changed; ElyOffice's PR named the deny comment but not the two skips removed. Both fixed before posting.
+
+## T112, 2026-12-17
+
+- Round 1, the working tree over 22e9664f: FAIL. The track's `opacity(presence)` multiplies the thumb's alpha below the line; a custom palette with a white ground and black cards took no one thumb (1:1 on the cards); a fill solved to the threshold fell under it once an 8-bit target rounded the blend; the tests called `thumb_fills` alone, so neither `ScrollArea`'s forwarding nor the drag's fill was held; ticked T101–T108 kept "waits on T100".
+- Round 2: the promise is a fully shown thumb's, written in `presence`, `over`, CHANGELOG and T112; a palette whose fills take no one thumb is drawn for its ground with one error logged; the blend is rounded both ways; a test-only recorder fed widget tests. FAIL: the fallback checked 3:1, so a #666666 card kept a busy thumb at 3.66:1; the ground was not stored in 8 bits (a 0.2804 grey ground under the light theme drew 2.977:1); the recorder read the value before the element did; `over`'s rustdoc lacked "fully shown".
+- Round 3: the fallback checks 4.5:1; the ground is stored in 8 bits, rounded all down and all up; the thumb tests use their own 8-bit model and sweep 1001 greys. FAIL: a ground's channels round independently (136.9, 12.1, 23.8 under the light theme drew 2.992:1); the hover test read a saved refinement, not what painted.
+- Round 4: the ground is stored to the nearest byte per channel; a sweep of 2000 seeded colors; widget tests read `window.painted_quads()` at the thumb's bounds, hovered, at rest and dragged; the recorder is gone. FAIL: D3D11 lets FLOAT→UNORM land 0.6 of a step off, so 136.45 may store as 137 and draw 2.992:1.
+- Round 5: `shown` stores each ground channel floor or ceiling, all eight ways, then rounds the blend all down and all up; the tests' model takes every byte within 0.6 of a step for the ground and the blend, and holds both colored counterexamples. PASS. Every new test fails on the mutation it guards: the old fixed fills, the fallback at 3:1, an unrounded or nearest-only ground, `.bg(idle)`, an idle or missing hover, and `ScrollArea` dropping `over`.
+
+## T113–T117, 2026-12-17
+
+PRs #57–#61 (icefery), merged; the lead resolved their conflicts (a gutter column moves unwrapped text where wrapped text starts) and, in 164ae107, made the editor scroll sideways only when a row is wider than the view, after #58 broke four ely-documents tests.
+
+- Round 1, 164ae107: FAIL. Blockers: Blame's author, date and subject reached gpui's single-line shaper with line breaks and panicked; the editor's width cache missed inlays an edit moved onto a kept line; in Split a folded old-side header lost its control; every split row wrote its full bounds to one cell, flipping it and asking for frames forever; viewer.rs had 1191 lines; with `on_line` a pickable split side's extra border broke the gutter strip. Needs fix: a blame button with only a date had an empty name; only the first split row held the splitter's Tab stop, lost once scrolled away; the sideways branch compared an unsnapped width the X range snapped.
+- Round 2, the working tree over 164ae107: T114, T115, T117 PASS. FAIL: T113, an avatar-only head kept an empty name; T116, the splitter overlay outlived the last split rows, still focusable.
+- Round 3: a name falls back to the commit, and a head with none is no button; the divider stands only while a shown row splits. PASS. Committed as 23ae93f0.
+- After the push, CI run 50124344572 failed `api` (ScrollbarVisibility's four derived methods missing from api/ely-core.txt) and `bench` (`editor_typing_10k_lines` +54.5% over 11be6d25: #58's width cache walked every line through a fresh map on each key). Round 4: the snapshot gains the four lines; the cache updates in place under an id hasher, prunes past twice the rows, and keys a line's inlays by binary search; locally 4.00 ms to 2.46 ms. PASS.
+
+## T118, T119, 2026-12-17
+
+Issues #62 and #63 (Raiden-MeixElysia), both on what #57 and #58 brought in. Reviewed as the working tree over 1709da4b.
+
+- Round 1: T119 PASS. T118 FAIL: with the style fingerprint gone, a host's highlighter that turned a line bold over the same text kept the old width, so the sideways range stopped short of the line's end; a line of rustdoc did not mend that.
+- Round 2: a drawn line whose laid-out width is not the cached one drops the widths after the draw and measures again. FAIL: a ghost's last row, which holds source text, and a pinned header draw the highlighter too and had no such check. Accepted: a line off screen is measured again once it draws.
+- Round 3, the last: ghost rows and pinned headers take the check. FAIL: a header a multi-line ghost splits is pinned whole, while the check read the text before the ghost alone.
+- After round 3, not reviewed: where headers pin, a split header's whole line counts in the range and is checked as it draws; its test fails without it at both split points, one of them with no style change. `tests/restyle.rs` holds five cases with a text system that draws bold wider.
+- Round 4, at the owner's word, at 8b1b4d43: a split header counts whole in the range, and its check and its draw share one source; a settled frame runs the highlighter at most once more per pinned header, three at most. PASS.
+
+## T120, 2026-12-17
+
+CI run 50192975811 on c53b7384: the macOS gate died with SIGSEGV in ely-editor's tests, on the first run and the rerun. Reviewed as the working tree over c53b7384.
+
+- Round 1: the five tests of `tests/restyle.rs` quit through the window's own context, which `quit` frees before it reads it; they quit through the app's context, no assertion changed, and no other test calls `quit` on a window's context. PASS.
+
+## T121–T125, 2026-12-18
+
+PRs #64, #65 and #67 (icefery), merged locally; issues #66 and #68 (Raiden-MeixElysia), from their patches. Reviewed as the working tree over 02a6776c.
+
+- Round 1: T121 PASS. FAIL: T122, a selected split row kept a seam and a second color; T123, a move within the pressed glyph after a double click cut the selection back; T124, a break split a relation from its scripts; T125, a box written with a tab did not flip, Preview had no undo for a flip, and a box was not named by its item's picture.
+- Round 2: a picked split line washes in the selection color alone, its rows touching; a multi-click holds until the pointer leaves the pressed glyph; a pending cut waits for a relation's scripts; tabs flip, Preview undoes its own flips, a picture's alt names the box. T121–T123 PASS. FAIL: T124, Unicode scripts and a command's braced arguments were still cut; T125, Preview's undo, which matched the text, took back a host edit that left the same text, and a press on an empty stack cleared the other way.
+- Round 3, the last: Unicode scripts and braced arguments stay with the relation; Preview's flips are kept against the document's change count; an empty stack returns. FAIL: T124, `ᵢ` (in RaTeX's table, not in the range) and `\mathrm n` were still cut; T125, after two flips the first undo moved the count and the second found it stale.
+- After round 3, not reviewed: a Unicode script is any RaTeX maps, read from `ratex_parser::unicode_sup_sub`; a relation whose script is a command keeps no cut, its arguments unknown here; Preview counts its flips to undo and redo against one change count, which each step moves on. Each change has a test that failed before it.
+
+## T126–T130, 2026-12-19
+
+PRs #69–#73 (icefery), merged on `main` by the lead. #70's head carries #73's move of the gutter, note, wash and divider helpers to `viewer/paint.rs`; #73's blame columns go onto #70's `viewer.rs`, its three `GutterColumn::render` calls through one `blame_cell`, so the file stays at 1000 lines; the gallery's git script, its stories and `stories.json` keep both sides. Reviewed as `92ad95f1` and the working tree over it.
+
+- Round 1: T126, T128, T129, T130 PASS. T127 FAIL: `on_axis` held a sideways wheel off the rows with no scrollbars, where it had scrolled them; and the split panes shared one sideways offset, which T127's line, the lead's own words, had said was per pane. The PR shares it by design, each pane clamped to its code; T127's line now says so.
+- Round 2: `on_axis` only while `scrollbar_style` is set; `without_scrollbars_a_sideways_wheel_still_scrolls_the_rows` fails without it. The shared offset clamps a short pane and never pulls a long one back. PASS.
+- After round 2, for the gate's raw px scan: #70's 1px border in `viewer/measure.rs` reads the theme's hairline, and the split handle's 8px floor the theme's scrollbar track (12px at the default scale, the same handle).
+
+## T131–T132, 2026-12-20
+
+Issues #74 and #75 (Raiden-MeixElysia, for ElyOffice#255 and PR #257). Advisor (a) before the work: `SplashScreen::open` does not go through `open_hosted`, so it takes the rem itself; `Bounds::centered` already holds a size to the display's visible bounds, so no second cap; `set_client_corner_radii` only feeds Wayland's blur region at `c8ea0b55`, so no test claims it, and the opaque region waits on ely-gpui-pre#2; the shadow bound is checked as `blur <= inset / 3` with offset and spread zero, not by a sum at float equality.
+
+- Round 1: T131 PASS. T132 FAIL: `open_hosted`'s first rustdoc line said the window opens at the base rem.
+- Round 2: the line says the window opens at `rem` and `size` is its size at the base rem. PASS.
+
+## T133–T135, 2026-12-20
+
+PRs #76–#78 (icefery), one commit each on `0dbb432e`, merged on `main` by the lead in order. #77's `CONTEXT` and `On*` aliases stay in `options.rs`; #77's highlighter reaches #78's `paint::Side` as a field and the unified `code(` call; `CHANGELOG.md` keeps every line; `stories.json` is rerun by `scripts/stories.py`. Reviewed as `e6d70161` and the working tree over it.
+
+- Advisor (a): split, order and conflict plan right. Fixes taken before review: #77's host spans pass through `fits`, so one off its line logs and is dropped (`a_host_span_off_the_line_is_dropped` fails without it); #78's blame shell reserves and draws the theme's `hairline`, not a raw `px(1.0)`; `Side::render`'s ten arguments are `SideRow`, the `too_many_arguments` allow gone; #77's CHANGELOG line says the host keeps one `Rc`. `MeasuredDiff` keeps no gutter key: code widths do not read the gutter. The shared fake text system in `tests/` stays as the PRs wrote it.
+- Round 1: T133, T134, T135 PASS.

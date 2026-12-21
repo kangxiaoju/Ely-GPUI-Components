@@ -22,6 +22,9 @@ const SCRIPT: &[Step] = &[
     Step::UpAt("git-diff", 800.0, 21.0),
     Step::Wait(300),
     Step::Shot("split"),
+    Step::HoverAt("git-diff", 414.0, 100.0),
+    Step::Wait(100),
+    Step::Shot("splitter-hover"),
     Step::DownAt("git-commit", 40.0, 20.0),
     Step::UpAt("git-commit", 40.0, 20.0),
     Step::Wait(200),
@@ -29,6 +32,13 @@ const SCRIPT: &[Step] = &[
     Step::Type("Blend every accent toward white by lift, clamped in gamma"),
     Step::Wait(300),
     Step::Shot("subject"),
+    Step::Click("git-change-next"),
+    Step::Wait(300),
+    Step::Shot("diff-change-navigation"),
+    Step::DownAt("git-diff-caret", 150.0, 81.0),
+    Step::UpAt("git-diff-caret", 150.0, 81.0),
+    Step::Wait(300),
+    Step::Shot("diff-caret"),
 ];
 
 fn render(window: &mut Window, cx: &mut App) -> AnyElement {
@@ -39,6 +49,7 @@ fn render(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(work::commits(window, cx))
         .child(work::refs(window, cx))
         .child(people::blame(window, cx))
+        .child(people::blame_font(window, cx))
         .child(people::review(window, cx))
         .into_any_element()
 }

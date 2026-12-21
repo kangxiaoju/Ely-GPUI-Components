@@ -7,7 +7,10 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use super::chrome::{OnClose, WindowControls, controls_style, drag_region, route_close};
+use super::{
+    chrome::{OnClose, WindowControls, controls_style, drag_region, route_close},
+    frame::inner_radius,
+};
 use crate::{
     layout::{on_axis, resize_handle},
     menus::{ContextMenu, Menu},
@@ -315,11 +318,13 @@ impl RenderOnce for ColumnShell {
         } else {
             theme.colors.bg
         };
+        let radius = inner_radius(cx);
         div()
             .flex()
             .h_full()
             .debug_selector(|| "column-shell".into())
             .bg(ground)
+            .when_some(radius, |shell, radius| shell.rounded(radius))
             .text_color(theme.colors.fg)
             .children(columns)
     }
@@ -373,7 +378,10 @@ fn resizing(
             return;
         }
         let Some(press) = *pressed.read(cx) else {
-            log::error!("column shell: a drag on column {ix} with no press behind it");
+            crate::error!(
+                "column shell: a drag on column {} with no press behind it",
+                ix
+            );
             return;
         };
         let moved = event.event.position.x - press.at;
