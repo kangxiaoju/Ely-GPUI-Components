@@ -14,8 +14,9 @@ use super::{
 };
 use crate::{
     forms::{OnValue, show_span, week_start},
+    i18n,
     layout::seeded::use_seeded,
-    theme::{ActiveTheme, ControlSize, TextSize},
+    theme::{ActiveTheme, TextSize},
     typography::format,
 };
 
@@ -154,6 +155,8 @@ fn names(days: &[Date], today: Date, zones: &[String], window: &Window, cx: &App
     });
     let columns = days.iter().enumerate().map(|(ix, day)| {
         let lit = *day == today;
+        let key = super::month::WEEKDAY_KEYS[day.weekday().to_monday_zero_offset() as usize];
+        let weekday = i18n::text(cx, key, &[]);
         div()
             .absolute()
             .top_0()
@@ -169,7 +172,7 @@ fn names(days: &[Date], today: Date, zones: &[String], window: &Window, cx: &App
             .child(
                 div()
                     .text_color(colors.fg_subtle)
-                    .child(day.strftime("%a").to_string()),
+                    .child(i18n::text(cx, "calendar.week.heading", &[("day", weekday.as_ref())])),
             )
             .child(
                 div()
@@ -188,7 +191,9 @@ fn names(days: &[Date], today: Date, zones: &[String], window: &Window, cx: &App
         .relative()
         .flex_none()
         .w_full()
-        .h(theme.control_height(ControlSize::Lg) * 1.25)
+        // Reserve both text lines, independent of the control density.
+        .h(theme.text_size(TextSize::Sm) * 3.5 + gpui::rems(0.5))
+        .line_height(relative(1.4))
         .border_b_1()
         .border_color(colors.border)
         .text_size(theme.text_size(TextSize::Xs))
@@ -256,12 +261,18 @@ impl<const DAYS: usize> RenderOnce for CalendarDays<DAYS> {
                 "calendar.day.next",
             ),
         };
-        let mut zones = vec![format::datetime(now, &zone, "%Z").expect("a fixed pattern")];
+        let zone_label = |zone: &TimeZone| {
+            let abbreviation = format::datetime(now, zone, "%Z").expect("a fixed pattern");
+            // CST also means Central Standard Time in North America.
+            if abbreviation == "CST" && matches!(zone.iana_name(), Some("Asia/Shanghai" | "PRC" | "Asia/Chongqing")) {
+                i18n::text(cx, "calendar.week.china_time", &[]).to_string()
+            } else {
+                abbreviation
+            }
+        };
+        let mut zones = vec![zone_label(&zone)];
         if let Some(overlay) = &self.overlay {
-            zones.insert(
-                0,
-                format::datetime(now, &overlay.zone, "%Z").expect("a fixed pattern"),
-            );
+            zones.insert(0, zone_label(&overlay.zone));
         }
         let whole = AllDayRow::new(
             (self.id.clone(), "all-day"),

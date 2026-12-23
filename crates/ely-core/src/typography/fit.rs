@@ -12,6 +12,28 @@ use crate::{
 #[doc(hidden)]
 pub const LEADING: f32 = 1.4;
 
+/// Single-line presentation only; callers retain the original for editing and tooltips.
+fn single_line(text: SharedString) -> SharedString {
+    if !text.contains(['\r', '\n']) {
+        return text;
+    }
+    let mut line = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                line.push(' ');
+            }
+            '\n' => line.push(' '),
+            _ => line.push(ch),
+        }
+    }
+    line.into()
+}
+
 /// Keeps `kept` chars: half from the front, half from the back.
 fn elide(chars: &[char], kept: usize) -> String {
     let head = kept.div_ceil(2);
@@ -25,6 +47,7 @@ fn elide(chars: &[char], kept: usize) -> String {
 /// How wide `text` sets at `size` in the text style around it.
 #[doc(hidden)]
 pub fn text_width(text: &str, size: Pixels, window: &Window) -> Pixels {
+    let text = single_line(SharedString::from(text.to_owned()));
     let style = window.text_style();
     let run = TextRun {
         len: text.len(),
@@ -36,7 +59,7 @@ pub fn text_width(text: &str, size: Pixels, window: &Window) -> Pixels {
     };
     window
         .text_system()
-        .shape_line(SharedString::from(text.to_string()), size, &[run], None)
+        .shape_line(text, size, &[run], None)
         .width
 }
 
@@ -115,6 +138,7 @@ fn offset(align: TextAlign, free: Pixels) -> Pixels {
 
 /// One line, cut by `fit` to its box and aligned.
 fn cut_line(text: SharedString, fit: fn(&str, Pixels, &mut Window) -> String) -> Div {
+    let text = single_line(text);
     let line = text.clone();
     div()
         .relative()
@@ -152,7 +176,7 @@ fn overlay(line: SharedString, fit: fn(&str, Pixels, &mut Window) -> String) -> 
 }
 
 pub(super) fn end_overlay(text: SharedString) -> impl IntoElement {
-    overlay(text, fit_end)
+    overlay(single_line(text), fit_end)
 }
 
 /// One line in the text style around it, cut at the end with an ellipsis when its box is too narrow.
@@ -168,7 +192,7 @@ pub struct Ellipsis {
 }
 
 impl Ellipsis {
-    /// One line of `text`.
+    /// One line of `text`, with line breaks presented as spaces.
     pub fn new(text: impl Into<SharedString>) -> Self {
         Self { text: text.into() }
     }
@@ -193,7 +217,7 @@ pub struct MiddleEllipsis {
 }
 
 impl MiddleEllipsis {
-    /// One line of `text`.
+    /// One line of `text`, with line breaks presented as spaces.
     pub fn new(text: impl Into<SharedString>) -> Self {
         Self { text: text.into() }
     }
@@ -233,7 +257,9 @@ impl RenderOnce for EllipsisTooltip {
         let cut = window.use_keyed_state(self.id.clone(), cx, |_, _| false);
         let is_cut = *cut.read(cx);
         let theme = cx.theme();
-        let measured = self.text.clone();
+        let line = single_line(self.text.clone());
+        let flattened = line != self.text;
+        let measured = line.clone();
         div()
             .id(self.id)
             .relative()
@@ -241,7 +267,7 @@ impl RenderOnce for EllipsisTooltip {
             .text_size(theme.text_size(TextSize::Base))
             .line_height(relative(LEADING))
             .text_color(theme.colors.fg)
-            .child(self.text.clone())
+            .child(line)
             .child(
                 canvas(
                     move |bounds, window, cx| {
@@ -268,7 +294,7 @@ impl RenderOnce for EllipsisTooltip {
                 .left_0()
                 .size_full(),
             )
-            .when(is_cut, |el| el.tooltip(Tooltip::text(self.text)))
+            .when(is_cut || flattened, |el| el.tooltip(Tooltip::text(self.text)))
     }
 }
 
@@ -305,7 +331,26 @@ mod tests {
 mod fits {
     use gpui::{Pixels, TestAppContext};
 
-    use super::{fit_end, fit_middle, width_of};
+    use super::{fit_end, fit_middle, single_line, text_width, width_of};
+
+    #[gpui::test]
+    fn multiline_labels_measure_as_one_line_without_dropping_words(cx: &mut TestAppContext) {
+        let cx = cx.add_empty_window();
+        cx.update(|window, _| {
+            for text in ["中文\nSkill", "中文\r\nSkill", "中文\rSkill"] {
+                let expected = "中文 Skill";
+                assert_eq!(
+                    text_width(text, gpui::px(14.), window),
+                    text_width(expected, gpui::px(14.), window),
+                );
+                let line = single_line(text.to_owned().into());
+                assert_eq!(line.as_ref(), expected);
+                let whole = width_of(expected, window);
+                assert_eq!(fit_end(&line, whole, window), expected);
+                assert_eq!(fit_middle(&line, whole, window), expected);
+            }
+        });
+    }
 
     #[gpui::test]
     fn a_middle_cut_keeps_the_front_and_the_extension(cx: &mut TestAppContext) {

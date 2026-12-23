@@ -78,6 +78,12 @@ impl FloatingPanel {
         self
     }
 
+    /// Block pointer and wheel input behind the raised panel, including its title and padding.
+    pub fn occlude(mut self) -> Self {
+        self.base = self.base.occlude();
+        self
+    }
+
     /// Reports each new top-left corner while dragging.
     pub fn on_move(
         mut self,

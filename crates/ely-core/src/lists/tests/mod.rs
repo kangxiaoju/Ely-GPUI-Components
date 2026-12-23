@@ -23,6 +23,7 @@ use crate::{
 mod body;
 mod editor;
 mod keys;
+mod scoped;
 
 fn setup(cx: &mut TestAppContext) {
     cx.update(|cx| {

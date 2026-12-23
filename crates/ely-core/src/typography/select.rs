@@ -55,6 +55,7 @@ pub struct SelectableText {
     id: ElementId,
     text: SharedString,
     ellipsis: bool,
+    streaming: bool,
 }
 
 impl SelectableText {
@@ -64,7 +65,14 @@ impl SelectableText {
             id: id.into(),
             text: text.into(),
             ellipsis: false,
+            streaming: false,
         }
+    }
+
+    /// Pin the visible slice of a rolling log while the reader selects or copies it.
+    pub fn streaming(mut self) -> Self {
+        self.streaming = true;
+        self
     }
 
     /// Shows an ellipsis until text is selected.
@@ -90,9 +98,12 @@ impl RenderOnce for SelectableText {
                 _blur: blur,
             }
         });
-        if state.read(cx).text != self.text {
+        let current = state.read(cx);
+        let pinned = self.streaming && (current.dragging || !current.range().is_empty());
+        let text = if pinned { current.text.clone() } else { self.text };
+        if current.text != text {
             state.update(cx, |selection, _| {
-                selection.text = self.text.clone();
+                selection.text = text.clone();
                 selection.anchor = 0;
                 selection.head = 0;
                 selection.dragging = false;
@@ -108,9 +119,9 @@ impl RenderOnce for SelectableText {
             fade_out: elide.then_some(1.0),
             ..Default::default()
         };
-        let styled = StyledText::new(self.text.clone()).with_highlights(
+        let styled = StyledText::new(text.clone()).with_highlights(
             (elide || !range.is_empty())
-                .then_some((if elide { 0..self.text.len() } else { range }, highlight)),
+                .then_some((if elide { 0..text.len() } else { range }, highlight)),
         );
         let layout = styled.layout().clone();
         let (down, outside, drag, up, keys) = (
@@ -127,7 +138,7 @@ impl RenderOnce for SelectableText {
             .debug_selector(|| "selection-text-0".into())
             .relative()
             .role(Role::Paragraph)
-            .aria_label(self.text.clone())
+            .aria_label(text.clone())
             .cursor(CursorStyle::IBeam)
             .when(self.ellipsis, |text| {
                 text.min_w_0().overflow_hidden().whitespace_nowrap()
@@ -195,7 +206,7 @@ impl RenderOnce for SelectableText {
                     })
             })
             .child(styled)
-            .when(elide, |text| text.child(super::fit::end_overlay(self.text)))
+            .when(elide, |row| row.child(super::fit::end_overlay(text)))
             .child(
                 canvas(
                     |_, _, _| (),

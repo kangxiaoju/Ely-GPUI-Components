@@ -332,6 +332,8 @@ pub struct Tag {
     icon: Option<IconName>,
     tone: Tone,
     hue: Option<usize>,
+    white_text: bool,
+    soft_mark: bool,
     outlined: bool,
     selected: bool,
     on_click: Option<OnPress>,
@@ -347,6 +349,8 @@ impl Tag {
             icon: None,
             tone: Tone::Neutral,
             hue: None,
+            white_text: false,
+            soft_mark: false,
             outlined: false,
             selected: false,
             on_click: None,
@@ -369,6 +373,18 @@ impl Tag {
     /// Uses the theme's chart hue instead of its tone; the index must be in 0..8.
     pub fn hue(mut self, hue: usize) -> Self {
         self.hue = Some(hue);
+        self
+    }
+
+    /// Use a translucent name-based theme color and mode-specific text.
+    pub fn soft_mark(mut self) -> Self {
+        self.soft_mark = true;
+        self
+    }
+
+    /// Keep white text legible on the themed tag fill, including on light surfaces.
+    pub fn white_text(mut self) -> Self {
+        self.white_text = true;
         self
     }
 
@@ -423,7 +439,18 @@ impl RenderOnce for Tag {
         } else {
             fill
         };
+        let white = self.white_text && !self.outlined;
+        let fill = if white { readable_fill(fill, border, colors.surface) } else { fill };
+        let hover = if self.selected { fill } else if white {
+            readable_fill(border.opacity(0.32), border, colors.surface)
+        } else { colors.hover };
         let text = if self.outlined { border } else { text };
+        let text = if white { gpui::white() } else { text };
+        let (fill, text, hover, border) = if self.soft_mark {
+            let mark = theme.soft_mark(&self.label);
+            let fill = if self.selected { mark.selected } else { mark.fill };
+            (fill, mark.ink, if self.selected { fill } else { mark.hover }, mark.accent)
+        } else { (fill, text, hover, border) };
         let label = self.label.clone();
         let (remove, named) = (self.id.clone(), self.id.clone());
         let tag = div()
@@ -489,7 +516,7 @@ impl RenderOnce for Tag {
                 .tab_index(0)
                 .focus_ring(cx)
                 .cursor_pointer()
-                .hover(|style| style.bg(if self.selected { fill } else { colors.hover }))
+                .hover(|style| style.bg(hover))
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                 .on_click(move |_, window, cx| click(window, cx))
                 .into_any_element(),
@@ -508,9 +535,39 @@ impl crate::primitives::Selectable for Tag {
     }
 }
 
+fn readable_fill(fill: Hsla, hue: Hsla, surface: Hsla) -> Hsla {
+    use crate::theme::{contrast, over};
+    let blended = over(fill, surface);
+    if contrast(blended, gpui::white()) >= 4.5 {
+        return blended;
+    }
+    // A pastel wash cannot support white text on a light surface. Retain its hue.
+    let mut solid = hue.alpha(1.0);
+    solid.l = solid.l.min(0.5);
+    for _ in 0..8 {
+        if contrast(solid, gpui::white()) >= 4.5 { break; }
+        solid.l *= 0.9;
+    }
+    // Preserve a visible hover/selection change even on a light surface.
+    solid.l *= 1.0 - fill.a * 0.5;
+    solid
+}
+
 #[cfg(test)]
 mod tests {
     use super::capped;
+
+    #[test]
+    fn white_tag_contrast_on_both_surfaces() {
+        for palette in [super::Palette::light(false), super::Palette::dark(false)] {
+            for hue in palette.chart {
+                for opacity in [0.14, 0.24, 0.32] {
+                    let fill = super::readable_fill(hue.opacity(opacity), hue, palette.surface);
+                    assert!(crate::theme::contrast(fill, gpui::white()) >= 4.5);
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_count_past_its_cap_reads_the_cap_and_a_plus() {

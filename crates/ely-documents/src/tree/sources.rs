@@ -163,7 +163,8 @@ impl Drawn {
                     *span = span.start - start..span.end - start;
                 }
             }
-            Drawn::Quote(body) | Drawn::Alert { body, .. } | Drawn::Footnote { body, .. } => {
+            Drawn::Quote(body) | Drawn::Alert { body, .. } | Drawn::Footnote { body, .. }
+            | Drawn::Details { body, .. } => {
                 body.iter_mut().for_each(|node| node.rebase(start))
             }
             Drawn::List { items, .. } => items

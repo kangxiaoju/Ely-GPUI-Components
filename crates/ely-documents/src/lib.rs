@@ -80,7 +80,7 @@ pub use tree::{AlertKind, Inline, Node as MarkdownBlock, ShortcodeRun, Style};
 pub use tree::{Reader as MarkdownReader, alert, is_toc};
 pub use viewer::step as zoom_step;
 pub use viewer::{
-    DEFAULT_CACHE_BUDGET, DocPage, DocumentViewer, PageHit, PageNote, PageRequestKind,
+    DEFAULT_CACHE_BUDGET, DocPage, DocumentViewer, DocumentViewerState, PageHit, PageNote, PageRequestKind,
     PageResource, PageSource,
 };
 

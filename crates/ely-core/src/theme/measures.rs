@@ -184,7 +184,7 @@ impl Theme {
             day_rows: 3,
             mini_day: px_to_rems(28.0),
             hour: px_to_rems(48.0),
-            gutter: px_to_rems(56.0),
+            gutter: px_to_rems(68.0 * self.font_scale.max(1.0)),
             card: px_to_rems(320.0),
         }
     }

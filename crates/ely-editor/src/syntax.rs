@@ -128,8 +128,15 @@ impl crate::CodeEditor {
         true
     }
 
+    pub(crate) fn invalidate_syntax(&mut self) {
+        if let Some(syntax) = &mut self.local_syntax {
+            *syntax = LocalSyntax::new(0, SyntaxSnapshot::default());
+        }
+    }
+
     pub(crate) fn rebase_syntax(&mut self, old: &str) {
         let Some(syntax) = self.local_syntax.as_mut() else { return; };
+        if syntax.stamp == 0 { return; }
         let new = self.buffer.text();
         let mut start = old.bytes().zip(new.bytes()).take_while(|(a,b)| a == b).count();
         while !old.is_char_boundary(start) || !new.is_char_boundary(start) { start -= 1; }

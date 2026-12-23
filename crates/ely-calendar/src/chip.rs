@@ -15,11 +15,9 @@ use crate::{
     typography::{Ellipsis, format},
 };
 
-/// Event `event`'s color: the chart color at its hue.
+/// Match the title-based color on cards and chips.
 pub(crate) fn tint(event: &Event, cx: &App) -> Hsla {
-    cx.theme()
-        .colors
-        .hue(event.hue, format_args!("event {}", event.key))
+    cx.theme().soft_mark(&event.title).accent
 }
 
 /// An event in a line: a dot, the hour it starts and its title; or, for whole days, its title on a wash of its color. Pressable with `on_click`.
@@ -100,8 +98,8 @@ impl RenderOnce for EventChip {
             cx,
         );
         let theme = cx.theme();
-        let colors = &theme.colors;
-        let tint = tint(&self.event, cx);
+        let mark = crate::task_mark(theme.soft_mark(&self.event.title), theme.colors.sunken);
+        let ink = mark.ink;
         let round = theme.radius(Radius::Sm);
         let spans = self.event.spans(&zone);
         let hour = match self.event.when {
@@ -128,13 +126,12 @@ impl RenderOnce for EventChip {
             .border_1()
             .border_color(gpui::transparent_black())
             .focus_ring(cx)
-            .text_size(theme.text_size(TextSize::Xs))
+            .text_size(theme.text_size(TextSize::Xs) * 0.86)
             .line_height(relative(1.0))
-            .text_color(colors.fg)
-            .map(|chip| match &hour {
-                Some(_) => chip.hover(|style| style.bg(colors.hover)),
-                None => chip.bg(tint.alpha(0.18)).font_weight(FontWeight::MEDIUM),
-            })
+            .text_color(ink)
+            .bg(mark.fill)
+            .font_weight(FontWeight::MEDIUM)
+            .hover(move |style| style.bg(mark.hover))
             .when_some(self.tooltip, |chip, text| {
                 chip.tooltip(crate::primitives::Tooltip::text(text))
             })
@@ -156,13 +153,13 @@ impl RenderOnce for EventChip {
                         .flex_none()
                         .size(theme.status_dot())
                         .rounded_full()
-                        .bg(tint),
+                        .bg(mark.accent),
                 )
             })
             .children(hour.map(|hour| {
                 div()
                     .min_w_0()
-                    .text_color(colors.fg_muted)
+                    .text_color(ink)
                     .child(Ellipsis::new(hour))
             }))
             .child(

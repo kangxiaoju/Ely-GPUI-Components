@@ -1,7 +1,7 @@
 use crate::primitives::Unavailable;
 use gpui::{
-    App, ClickEvent, ElementId, IntoElement, MouseButton, RenderOnce, Role, SharedString, Window,
-    div, prelude::*,
+    AnyElement, App, ClickEvent, ElementId, IntoElement, MouseButton, RenderOnce, Role, SharedString,
+    Window, div, prelude::*,
 };
 
 use super::button::{ButtonVariant, ClickHandler, label_size, tone};
@@ -22,7 +22,7 @@ use crate::{
 #[derive(IntoElement)]
 pub struct IconButton {
     id: ElementId,
-    icon: IconName,
+    icon: Result<IconName, AnyElement>,
     variant: ButtonVariant,
     size: ControlSize,
     disabled: bool,
@@ -35,13 +35,19 @@ impl IconButton {
     pub fn new(id: impl Into<ElementId>, icon: IconName) -> Self {
         Self {
             id: id.into(),
-            icon,
+            icon: Ok(icon),
             variant: ButtonVariant::Ghost,
             size: ControlSize::default(),
             disabled: false,
             tooltip: None,
             on_click: None,
         }
+    }
+
+    /// Shows a custom mark, such as an avatar, in the same accessible square button.
+    pub fn mark(mut self, mark: impl IntoElement) -> Self {
+        self.icon = Err(mark.into_any_element());
+        self
     }
 
     /// Its look.
@@ -98,7 +104,10 @@ impl RenderOnce for IconButton {
             .bg(tone.bg)
             .border_1()
             .border_color(tone.border)
-            .child(Icon::new(self.icon).size(icon_size).color(tone.fg))
+            .child(match self.icon {
+                Ok(icon) => Icon::new(icon).size(icon_size).color(tone.fg).into_any_element(),
+                Err(mark) => mark,
+            })
             .when_some(self.tooltip, |el, text| el.tooltip(Tooltip::text(text)))
             .map(|el| {
                 if self.disabled {

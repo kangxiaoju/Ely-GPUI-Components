@@ -32,6 +32,8 @@ pub(crate) struct Spot {
     at: usize,
 }
 
+pub(super) type MathHit = Rc<dyn Fn(Point<Pixels>) -> Option<(gpui::Bounds<Pixels>, usize)>>;
+
 /// One drawn text, as the last frame laid it out.
 #[derive(Clone)]
 pub(crate) struct Drawn {
@@ -70,6 +72,8 @@ pub(crate) struct Selection {
     head: Spot,
     dragging: bool,
     texts: Vec<Drawn>,
+    pub(super) expanded: std::collections::HashSet<gpui::ElementId>,
+    math: std::collections::HashMap<usize, MathHit>,
     /// The frame whose texts these are.
     frame: u64,
     /// The span went while a frame drew, so what it drew shows the old one.
@@ -84,6 +88,8 @@ impl Selection {
             head: Spot::default(),
             dragging: false,
             texts: Vec::new(),
+            expanded: Default::default(),
+            math: Default::default(),
             frame: 0,
             redraw: false,
         }
@@ -184,11 +190,10 @@ impl Selection {
         let last = self.texts.len().checked_sub(1)?;
         let mut beside: Option<(Pixels, usize)> = None;
         for (k, drawn) in self.texts.iter().enumerate() {
-            // A seat drawn later in the frame has no bounds to read yet.
-            let Some(layout) = drawn.layout.as_ref() else {
-                continue;
+            let bounds = match self.math.get(&k) {
+                Some(hit) => hit(position)?.0,
+                None => match drawn.layout.as_ref() { Some(layout) => layout.bounds(), None => continue },
             };
-            let bounds = layout.bounds();
             if position.y < bounds.top() {
                 if beside.is_none() {
                     return Some(Spot { text: k, at: 0 });
@@ -208,6 +213,9 @@ impl Selection {
             let at = self.texts[last].text.len();
             return Some(Spot { text: last, at });
         };
+        if let Some(hit) = self.math.get(&k) {
+            return Some(Spot { text: k, at: hit(position)?.1 });
+        }
         let layout = self.texts[k].layout.as_ref()?;
         let bounds = layout.bounds();
         let across = point(position.x.clamp(bounds.left(), bounds.right()), position.y);
@@ -261,6 +269,7 @@ pub(crate) struct Gather {
     pub(crate) on_menu: OnMenu,
     span: (Spot, Spot),
     texts: RefCell<Vec<Drawn>>,
+    math: RefCell<std::collections::HashMap<usize, MathHit>>,
     lead: RefCell<String>,
     /// The frame this drawing makes.
     frame: u64,
@@ -275,6 +284,7 @@ impl Gather {
             on_menu,
             span,
             texts: RefCell::default(),
+            math: RefCell::default(),
             lead: RefCell::default(),
             frame,
         }
@@ -326,19 +336,42 @@ impl Gather {
         });
     }
 
+    pub(super) fn push_math(&self, inline: &super::Inline, hit: MathHit) {
+        self.math.borrow_mut().insert(self.texts.borrow().len(), hit);
+        self.push(&inline.text, TextLayout::default(), &inline.links);
+    }
+
     /// Sets the marker the next text copies with; empty drops it.
     pub(crate) fn lead(&self, lead: String) {
         *self.lead.borrow_mut() = lead;
     }
 
-    /// Keeps this frame's texts; other texts drop the selection.
-    pub(crate) fn finish(self, cx: &mut App) -> Entity<Selection> {
+    /// Appending after a chat selection must not end a drag or grow the copied span.
+    pub(crate) fn finish(self, chat: bool, cx: &mut App) -> Entity<Selection> {
         let texts = self.texts.into_inner();
-        self.state.update(cx, |selection, _| {
-            let same = selection.texts.len() == texts.len()
-                && (selection.texts.iter().zip(&texts)).all(|(old, new)| alike(old, new));
-            if !same {
+        self.state.update(cx, |selection, cx| {
+            selection.math = self.math.into_inner();
+            let (start, end) = selection.span();
+            let unchanged = if start == end && !selection.dragging {
+                selection.anchor = Spot::default();
+                selection.head = Spot::default();
+                true
+            } else if chat {
+                selection.texts.len() > end.text && texts.len() > end.text && (start.text..=end.text).all(|k| {
+                    let old = &selection.texts[k];
+                    let new = &texts[k];
+                    let limit = if k == end.text { end.at } else { old.text.len() };
+                    if old.seat.is_some() || new.seat.is_some() { return alike(old, new); }
+                    old.lead == new.lead && old.text.get(..limit).is_some_and(|prefix| new.text.starts_with(prefix))
+                        && (k == end.text || old.text.len() == new.text.len())
+                })
+            } else {
+                selection.texts.len() == texts.len()
+                    && selection.texts.iter().zip(&texts).all(|(old, new)| alike(old, new))
+            };
+            if !unchanged {
                 selection.drop_span();
+                cx.notify();
             }
             selection.texts = texts;
             selection.frame = self.frame;

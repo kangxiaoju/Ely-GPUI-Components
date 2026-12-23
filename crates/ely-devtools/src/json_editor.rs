@@ -49,6 +49,7 @@ pub struct JsonEditor {
     id: ElementId,
     editor: Entity<CodeEditor>,
     status: Option<InlineMessage>,
+    prepared: bool,
     controls: bool,
     fill: bool,
 }
@@ -60,6 +61,7 @@ impl JsonEditor {
             id: id.into(),
             editor: editor.clone(),
             status: None,
+            prepared: false,
             controls: true,
             fill: false,
         }
@@ -73,10 +75,11 @@ impl JsonEditor {
     pub fn prepared(
         id: impl Into<ElementId>,
         editor: &Entity<CodeEditor>,
-        status: InlineMessage,
+        status: impl Into<Option<InlineMessage>>,
     ) -> Self {
         Self {
-            status: Some(status),
+            status: status.into(),
+            prepared: true,
             ..Self::new(id, editor)
         }
     }
@@ -112,27 +115,24 @@ pub(crate) fn reformat(text: &str, pretty: bool) -> Option<String> {
 
 impl RenderOnce for JsonEditor {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let prepared = self.status.is_some();
-        let (status, valid) = match self.status {
-            Some(status) => (status, false),
-            None => {
-                let text = self.editor.read(cx).text().to_string();
-                match read_json(&text) {
-                    Ok(datum) => {
-                        let (keys, items) = tally(&datum);
-                        (
-                            InlineMessage::new(
-                                Severity::Success,
-                                format!("Reads as JSON · {keys} keys · {items} items"),
-                            ),
-                            true,
-                        )
-                    }
-                    Err(unread) => (
-                        InlineMessage::new(Severity::Danger, unread.to_string()),
-                        false,
-                    ),
+        let (status, valid) = if self.prepared {
+            (self.status, false)
+        } else {
+            match read_json(self.editor.read(cx).text()) {
+                Ok(datum) => {
+                    let (keys, items) = tally(&datum);
+                    (
+                        Some(InlineMessage::new(
+                            Severity::Success,
+                            format!("Reads as JSON · {keys} keys · {items} items"),
+                        )),
+                        true,
+                    )
                 }
+                Err(unread) => (
+                    Some(InlineMessage::new(Severity::Danger, unread.to_string())),
+                    false,
+                ),
             }
         };
         let theme = cx.theme();
@@ -154,7 +154,7 @@ impl RenderOnce for JsonEditor {
             .flex_col()
             .gap_2()
             .when(self.fill, |frame| frame.size_full().min_h_0().min_w_0())
-            .when(self.controls && !prepared, |frame| {
+            .when(self.controls && !self.prepared, |frame| {
                 frame.child(
                     div()
                         .flex()
@@ -174,7 +174,7 @@ impl RenderOnce for JsonEditor {
                     .overflow_hidden()
                     .child(self.editor),
             )
-            .child(div().flex_none().child(status))
+            .when_some(status, |frame, status| frame.child(div().flex_none().child(status)))
     }
 }
 

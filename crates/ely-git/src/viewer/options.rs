@@ -74,6 +74,11 @@ impl DiffViewer {
         self
     }
 
+    /// Enable axis-aware scrolling with the native horizontal scrollbar.
+    pub fn scroll_chain(self) -> Self {
+        self.scrollbar_style(true, true, ScrollbarVisibility::Overflow)
+    }
+
     /// Shares a host-owned scroll handle for the diff viewport.
     pub fn track_scroll(mut self, scroll: &gpui::UniformListScrollHandle) -> Self {
         self.scroll = Some(scroll.clone());

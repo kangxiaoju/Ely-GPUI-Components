@@ -1,7 +1,5 @@
-use std::sync::Arc;
-
 use gpui::{
-    App, Div, FontFeatures, FontWeight, Hsla, IntoElement, ParentElement, Refineable, RenderOnce,
+    App, Div, FontFeatureTag, FontFeatures, FontWeight, Hsla, IntoElement, ParentElement, Refineable, RenderOnce,
     SharedString, StyleRefinement, Styled, Window, div, relative,
 };
 
@@ -9,14 +7,17 @@ use crate::theme::{ActiveTheme, Palette, TextSize};
 
 /// Tabular numerals, so digits line up in columns.
 pub fn tabular<E: Styled>(mut element: E) -> E {
-    let features = FontFeatures(Arc::new(vec![("tnum".into(), 1)]));
+    let features = FontFeatures::new([(FontFeatureTag::expect_valid(*b"tnum"), 1)]);
     element.text_style().font_features = Some(features);
     element
 }
 
 /// Each character drawn as itself, without ligatures: `==` stays two signs in encoded text and keys.
 pub fn literal<E: Styled>(mut element: E) -> E {
-    let features = FontFeatures(Arc::new(vec![("calt".into(), 0), ("liga".into(), 0)]));
+    let features = FontFeatures::new([
+        (FontFeatureTag::CALT, 0),
+        (FontFeatureTag::expect_valid(*b"liga"), 0),
+    ]);
     element.text_style().font_features = Some(features);
     element
 }

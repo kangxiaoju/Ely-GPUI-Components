@@ -170,7 +170,9 @@ fn visual_line(block: u64, cell: usize, text: &EmailText, range: Range<usize>, b
     for cluster in clusters.iter().filter(|cluster|cluster.rtl){canonical.insert(cluster.range.start,cluster.x+cluster.width);canonical.insert(cluster.range.end,cluster.x);}
     for (offset,x) in stops { canonical.entry(offset).or_insert(x); }
     let stops=canonical.into_iter().collect();
-    VisualLine { block, cell, origin: point(px(8.), px(0.)), height: ascent + descent + px(5.), ascent, width: x, fragments: Arc::new(fragments), stops: Arc::new(stops), clusters: Arc::new(clusters), marker: None }
+    let body_height = window.text_style().font_size.to_pixels(window.rem_size()) * 1.75;
+    let height = (ascent + descent + px(5.)).max(body_height);
+    VisualLine { block, cell, origin: point(px(8.), px(0.)), height, ascent, width: x, fragments: Arc::new(fragments), stops: Arc::new(stops), clusters: Arc::new(clusters), marker: None }
 }
 // Preserve source byte offsets and CRLF as one break; separators are never shaped.
 fn hard_line_ranges(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {

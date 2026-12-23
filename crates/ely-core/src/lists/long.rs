@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, ElementId, IntoElement, ListAlignment, ListState, ParentElement,
-    RenderOnce, StyleRefinement, Styled, Window, div, list,
+    AnyElement, App, Div, ElementId, InteractiveElement, IntoElement, ListAlignment, ListState,
+    ParentElement, RenderOnce, StyleRefinement, Styled, Window, div, list,
 };
 use smallvec::SmallVec;
 
@@ -23,13 +23,21 @@ type Row = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 /// ```
 #[derive(IntoElement)]
 pub struct VirtualList {
+    chain: bool,
     id: ElementId,
     base: Div,
     count: usize,
+    reveal: Option<usize>,
     row: Row,
 }
 
 impl VirtualList {
+    /// Consume wheels only while this list moves, handing edges to the parent.
+    pub fn scroll_chain(mut self) -> Self {
+        self.chain = true;
+        self
+    }
+
     /// `count` rows under `id`, each built by `row` only while in view.
     pub fn new(
         id: impl Into<ElementId>,
@@ -37,11 +45,19 @@ impl VirtualList {
         row: impl Fn(usize, &mut Window, &mut App) -> AnyElement + 'static,
     ) -> Self {
         Self {
+            chain: false,
             id: id.into(),
             base: div(),
             count,
+            reveal: None,
             row: Rc::new(row),
         }
+    }
+
+    /// Bring a newly selected row into view without resetting manual scrolling on redraw.
+    pub fn reveal_on_change(mut self, row: Option<usize>) -> Self {
+        self.reveal = row;
+        self
     }
 }
 
@@ -52,17 +68,20 @@ impl Styled for VirtualList {
 }
 
 impl RenderOnce for VirtualList {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (count, overdraw) = (
             self.count,
             cx.theme().list_overdraw().to_pixels(window.rem_size()),
         );
-        let state = window
-            .use_keyed_state(self.id.clone(), cx, |_, _| {
-                ListState::new(count, ListAlignment::Top, overdraw)
-            })
-            .read(cx)
-            .clone();
+        let saved = window.use_keyed_state(self.id.clone(), cx, |_, _| {
+            (ListState::new(count, ListAlignment::Top, overdraw), std::cell::Cell::new(None))
+        });
+        let (state, previous) = saved.read(cx);
+        let state = state.clone();
+        if self.chain {
+            self.base = self.base.relative().pr(cx.theme().scrollbar_track())
+                .child(crate::layout::ScrollSource::from(&state).wheel_boundary());
+        }
         let known = state.item_count();
         if known != count {
             crate::debug!("virtual list {:?}: {} rows to {}", self.id, known, count);
@@ -72,9 +91,25 @@ impl RenderOnce for VirtualList {
                 state.splice(count..known, 0);
             }
         }
+        let reveal = self.reveal.filter(|&i| i < count);
+        if previous.replace(reveal) != reveal && let Some(ix) = reveal {
+            let viewport = state.viewport_bounds();
+            if let Some(bounds) = state.bounds_for_item(ix) {
+                if bounds.top() < viewport.top() || bounds.bottom() > viewport.bottom() {
+                    state.scroll_to_reveal_item(ix);
+                }
+            } else {
+                state.scroll_to(gpui::ListOffset { item_ix: ix, offset_in_item: gpui::px(0.) });
+            }
+        }
         let row = self.row;
+        let bar = self.chain.then(|| crate::layout::Scrollbar::new(
+            (self.id.clone(), "scrollbar"), &state, gpui::Axis::Vertical,
+        ));
         self.base
+            .id(self.id)
             .child(list(state, move |ix, window, cx| row(ix, window, cx)).size_full())
+            .children(bar)
     }
 }
 

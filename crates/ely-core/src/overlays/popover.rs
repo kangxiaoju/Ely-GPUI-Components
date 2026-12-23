@@ -2,14 +2,14 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Bounds, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
-    Pixels, RenderOnce, SharedString, Styled, Window, canvas, div, prelude::*,
+    Pixels, RenderOnce, SharedString, Styled, Window, anchored, canvas, div, point, prelude::*,
 };
 
 use crate::{
     buttons::{Button, ButtonVariant},
     forms::{Run, float_height, surface},
-    primitives::{FocusScope, IconName, Takeover, give_back, take_focus},
-    theme::ControlSize,
+    primitives::{FocusScope, IconName, Takeover, give_back, raise, take_focus},
+    theme::{ActiveTheme, ControlSize},
 };
 
 type Content = Box<dyn FnOnce(Run, &mut Window, &mut App) -> AnyElement>;
@@ -62,6 +62,7 @@ pub struct Popover {
     id: ElementId,
     opener: Opener,
     content: Content,
+    beside: bool,
 }
 
 impl Popover {
@@ -80,6 +81,7 @@ impl Popover {
                 size: ControlSize::default(),
             }),
             content: Box::new(move |_, window, cx| content(window, cx).into_any_element()),
+            beside: false,
         }
     }
 
@@ -95,6 +97,7 @@ impl Popover {
             content: Box::new(move |close, window, cx| {
                 content(close, window, cx).into_any_element()
             }),
+            beside: false,
         }
     }
 
@@ -121,6 +124,12 @@ impl Popover {
     /// The button's height and text size.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.face("a size").size = size;
+        self
+    }
+
+    /// Opens to the right of the trigger and keeps the panel inside the window.
+    pub fn beside(mut self) -> Self {
+        self.beside = true;
         self
     }
 }
@@ -235,6 +244,16 @@ impl RenderOnce for Popover {
                 .left_0()
                 .size_full(),
             );
+        if self.beside {
+            let gap = cx.theme().float_gap().to_pixels(window.rem_size());
+            return host.child(raise(
+                self.id.clone(),
+                anchored()
+                    .position(anchor.top_right() + point(gap, Pixels::ZERO))
+                    .snap_to_window()
+                    .child(panel),
+            ).with_priority(1));
+        }
         host.child(float_height(
             self.id.clone(),
             anchor,

@@ -1,14 +1,21 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ElementId, SharedString, Window, div};
+use gpui::{div, AnyElement, App, ElementId, SharedString, Window};
 
-use super::{Column, FilterRule, Row, SortKey, table::DataTable};
+use super::{table::DataTable, Column, FilterRule, Row, SortKey};
 use crate::theme::Density;
 
 impl DataTable {
+    /// Keep both scroll axes alive while the table is unmounted.
+    pub fn track_scroll(mut self, rows: &gpui::UniformListScrollHandle, columns: &gpui::ScrollHandle) -> Self {
+        self.scroll_handles = Some((rows.clone(), columns.clone()));
+        self
+    }
+
     /// A table under `id` with `columns` and no rows yet.
     pub fn new(id: impl Into<ElementId>, columns: impl IntoIterator<Item = Column>) -> Self {
         Self {
+            scroll_handles: None,
             id: id.into(),
             base: div(),
             columns: columns.into_iter().collect(),
@@ -21,11 +28,15 @@ impl DataTable {
             page_size: None,
             virtualized: false,
             selected: None,
+            selection_checkboxes: true,
             on_select: None,
             detail: None,
             group_by: None,
             on_edit: None,
+            on_edit_begin: None,
             density: Density::Standard,
+            on_cell_press: None,
+            reveal_row: None,
         }
     }
 
@@ -76,9 +87,15 @@ impl DataTable {
         self
     }
 
-    /// Shows a box on each row; `keys` are the rows selected.
+    /// Enables row selection; `keys` are the rows selected.
     pub fn selected(mut self, keys: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.selected = Some(keys.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// Shows or hides the selection checkbox column without disabling row selection.
+    pub fn selection_checkboxes(mut self, visible: bool) -> Self {
+        self.selection_checkboxes = visible;
         self
     }
 
@@ -112,6 +129,30 @@ impl DataTable {
         handler: impl Fn(&SharedString, &SharedString, &SharedString, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_edit = Some(Rc::new(handler));
+        self
+    }
+
+    /// Runs when a cell is pressed, without starting an inline edit.
+    pub fn on_cell_press(
+        mut self,
+        handler: impl Fn(&SharedString, &SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_cell_press = Some(Rc::new(handler));
+        self
+    }
+
+    /// Reveals a row key in the virtual list, respecting sorting and grouping.
+    pub fn reveal_row(mut self, key: Option<String>) -> Self {
+        self.reveal_row = key.map(Into::into);
+        self
+    }
+
+    /// Gets a row's key and a column's key as a double press opens that cell's field.
+    pub fn on_edit_begin(
+        mut self,
+        handler: impl Fn(&SharedString, &SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_edit_begin = Some(Rc::new(handler));
         self
     }
 

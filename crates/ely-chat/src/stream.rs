@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{rc::Rc, time::Duration};
 use gpui::prelude::FluentBuilder;
 
 use gpui::{
@@ -177,6 +177,7 @@ pub struct StreamingMarkdown {
     id: ElementId,
     source: SharedString,
     live: bool,
+    on_link: Option<Rc<dyn Fn(&str, &mut Window, &mut App)>>,
 }
 
 impl StreamingMarkdown {
@@ -186,7 +187,14 @@ impl StreamingMarkdown {
             id: id.into(),
             source: source.into(),
             live,
+            on_link: None,
         }
+    }
+
+    /// Sends link presses to the host, including source-file references.
+    pub fn on_link(mut self, handler: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
+        self.on_link = Some(Rc::new(handler));
+        self
     }
 }
 
@@ -200,6 +208,7 @@ impl RenderOnce for StreamingMarkdown {
         };
         MarkdownRenderer::new((self.id.clone(), "text"), shown)
             .when(!self.live, |renderer| renderer.selectable(|_, _, _| {}))
+            .when_some(self.on_link, |renderer, handler| renderer.on_link(move |url, window, cx| handler(url, window, cx)))
             .code(|id, language, code| {
                 let block = CodeBlock::new(id, code);
                 match language {
@@ -208,6 +217,14 @@ impl RenderOnce for StreamingMarkdown {
                 }
                 .into_any_element()
             })
+    }
+}
+
+impl StreamingMarkdown {
+    /// A host-paced stream of parsed blocks. The cursor is outside the selectable text.
+    pub fn prepared(id: impl Into<ElementId>, renderer: MarkdownRenderer, live: bool) -> impl IntoElement {
+        div().w_full().min_w_0().flex().flex_col().child(renderer.chat())
+            .when(live, |body| body.child(StreamingCursor::new(id)))
     }
 }
 

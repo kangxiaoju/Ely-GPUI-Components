@@ -137,13 +137,6 @@ pub(super) fn wheel_handler(
     bounds: Entity<SplitBounds>,
 ) -> impl Fn(&gpui::ScrollEvent, &mut Window, &mut App) + 'static {
     move |event, window, cx| {
-        let delta_x = match event.delta {
-            gpui::ScrollDelta::Pixels(delta) => delta.x,
-            gpui::ScrollDelta::Lines(lines) => window.line_height() * lines.x,
-        };
-        if delta_x == Pixels::ZERO {
-            return;
-        }
         let slot = if geometry.split {
             let area = bounds.read(cx).area;
             let local_x = event.position.x - area.left();
@@ -154,7 +147,12 @@ pub(super) fn wheel_handler(
         } else {
             0
         };
-        if state.scroll_by(slot, -delta_x) {
+        let delta_x = match event.delta {
+            gpui::ScrollDelta::Pixels(delta) => delta.x,
+            gpui::ScrollDelta::Lines(lines) => window.line_height() * lines.x,
+            gpui::ScrollDelta::Pages(pages) => state.viewport[slot].get() * pages.x,
+        };
+        if delta_x != Pixels::ZERO && state.scroll_by(slot, -delta_x) {
             cx.refresh_windows();
         }
     }

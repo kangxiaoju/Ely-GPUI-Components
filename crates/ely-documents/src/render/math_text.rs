@@ -78,12 +78,17 @@ pub(super) struct MathText {
     text: Option<AnyElement>,
 }
 
-impl gpui::IntoElement for MathText {
-    type Element = Self;
-    fn into_element(self) -> Self::Element { self }
-}
-
 impl MathText {
+    pub(super) fn hit_test(&self) -> super::select::MathHit {
+        let shown = self.shown.clone();
+        Rc::new(move |position| {
+            let shown = shown.borrow();
+            let Shown { layout, swaps, .. } = shown.as_ref()?;
+            let at = layout.index_for_position(position).unwrap_or_else(|near| near);
+            Some((layout.bounds(), back(swaps, at)))
+        })
+    }
+
     /// The element and how a point finds its original byte.
     pub(super) fn new(
         id: ElementId,
@@ -408,6 +413,7 @@ impl Element for MathText {
             (&hidden, said),
             self.links.clone(),
             &self.on_link,
+            false,
             cx,
         );
         let tallest = pictures

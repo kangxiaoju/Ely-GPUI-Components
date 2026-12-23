@@ -194,7 +194,7 @@ impl RenderOnce for ShimmerText {
             .id(self.id)
             .with_animation(
                 "shimmer",
-                Animation::new(SHIMMER).repeat(),
+                Animation::new(SHIMMER).repeat().with_max_fps(12.0),
                 move |line, t| {
                     let band = motion::lerp(-0.3, 1.3, t);
                     line.child(tinted(&text, |ix, count| {

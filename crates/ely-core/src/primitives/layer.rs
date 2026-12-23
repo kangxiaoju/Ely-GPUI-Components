@@ -44,11 +44,6 @@ pub struct Raised {
     nested: bool,
 }
 
-impl IntoElement for Raised {
-    type Element = Self;
-    fn into_element(self) -> Self::Element { self }
-}
-
 impl Raised {
     /// A higher priority draws later, over the lower.
     pub fn with_priority(mut self, priority: usize) -> Self {
@@ -143,11 +138,6 @@ impl Element for Raised {
 struct Layer {
     child: AnyElement,
     priority: usize,
-}
-
-impl IntoElement for Layer {
-    type Element = Self;
-    fn into_element(self) -> Self::Element { self }
 }
 
 impl Element for Layer {

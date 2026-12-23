@@ -49,7 +49,7 @@ pub fn step_mark(id: ElementId, state: StepState, window: &mut Window, cx: &mut 
     let mark = match state {
         StepState::Done => pop(IconName::Check, colors.success),
         StepState::Failed => pop(IconName::X, colors.danger),
-        StepState::Working => Spinner::new(id).size(IconSize::Sm).into_any_element(),
+        StepState::Working => Spinner::new(id).size(IconSize::Sm).max_fps(12.0).into_any_element(),
         StepState::Waiting => div()
             .size(theme.status_dot())
             .rounded_full()

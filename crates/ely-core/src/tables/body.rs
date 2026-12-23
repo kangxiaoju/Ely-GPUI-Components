@@ -1,14 +1,14 @@
 use std::{collections::HashSet, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Div, ElementId, Entity, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Pixels, Rems, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement,
-    Styled, Window, div, prelude::*, transparent_black,
+    div, prelude::*, transparent_black, AnyElement, App, Div, ElementId, Entity,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Rems, ScrollHandle,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
 };
 
-use super::{Align, Column, Row, cell::draw, model::tint, table::View};
+use super::{cell::draw, model::tint, table::View, Align, Column, Row};
 use crate::{
-    forms::{CheckState, Editing, Input, check_mark},
+    forms::{check_mark, CheckState, Editing, Input},
     layout::on_axis,
     lists::Pick,
     primitives::Disclosure,
@@ -19,6 +19,7 @@ pub(super) type Select = Rc<dyn Fn(usize, Pick, &mut Window, &mut App)>;
 pub(super) type Detail = Rc<dyn Fn(&SharedString, &mut Window, &mut App) -> AnyElement>;
 pub(super) type OnEdit =
     Rc<dyn Fn(&SharedString, &SharedString, &SharedString, &mut Window, &mut App)>;
+pub(super) type OnEditBegin = Rc<dyn Fn(&SharedString, &SharedString, &mut Window, &mut App)>;
 
 /// Gives a cell its column's width: fixed, or a share of what is left.
 pub(super) fn sized<E: Styled>(cell: E, column: &Column, narrowest: Rems) -> E {
@@ -70,11 +71,14 @@ pub(super) struct Body {
     pub lines: Rc<Vec<Line>>,
     pub selected: Option<Rc<Vec<SharedString>>>,
     pub select: Option<Select>,
+    pub selection_checkboxes: bool,
     pub detail: Option<Detail>,
     pub open: Rc<HashSet<SharedString>>,
     pub editing: Option<(SharedString, SharedString)>,
     pub editor: Entity<Editing>,
     pub on_edit: Option<OnEdit>,
+    pub on_edit_begin: Option<OnEditBegin>,
+    pub on_cell_press: Option<OnEditBegin>,
     pub ranges: Rc<Vec<Option<(f64, f64)>>>,
     pub height: Rems,
     pub lead: Rems,
@@ -84,7 +88,8 @@ pub(super) struct Body {
 impl Body {
     /// How wide the leading cells stand: a box to select, a disclosure to expand.
     pub(super) fn lead_width(&self) -> Rems {
-        self.lead * (usize::from(self.select.is_some()) + usize::from(self.detail.is_some())) as f32
+        self.lead * (usize::from(self.selection_checkboxes && self.select.is_some())
+            + usize::from(self.detail.is_some())) as f32
     }
 
     /// The least width columns `cols` draw in: fixed widths, the narrowest share for the rest, and the leading cells.
@@ -217,8 +222,16 @@ impl Body {
             .text_size(theme.text_size(TextSize::Sm))
             .text_color(colors.fg)
             .when(on, |row| row.bg(colors.active))
-            .when(!on, |row| row.hover(|style| style.bg(colors.hover)))
-            .when_some(self.select.clone().filter(|_| lead), |row, select| {
+            .when(self.rows[ix].highlighted && !on, |row| {
+                row.bg(colors.warning.opacity(0.15))
+            })
+            .when(self.rows[ix].highlighted && on, |row| {
+                row.bg(colors.warning.opacity(0.22))
+            })
+            .when(!on && !self.rows[ix].highlighted, |row| {
+                row.hover(|style| style.bg(colors.hover))
+            })
+            .when_some(self.select.clone().filter(|_| lead && self.selection_checkboxes), |row, select| {
                 row.child(
                     div()
                         .flex_none()
@@ -291,12 +304,22 @@ impl Body {
             .map(|(range, value)| tint(value, range, colors));
         let frame = div()
             .id((self.id.clone(), format!("cell-{}-{col}", row.key)))
+            .debug_selector({
+                let key = row.key.clone();
+                let column = column.key.clone();
+                move || format!("table-cell {key} {column}")
+            })
             .h_full()
             .flex()
             .items_center()
             .px_3()
             .border_x_1()
             .border_color(transparent_black());
+        let frame = frame.when(matches!(cell, super::Cell::Emphasis(_)), |frame| {
+            frame
+                .bg(colors.warning.opacity(0.15))
+                .border_color(colors.warning)
+        });
         let frame = match self.widths[col] {
             Some(width) => frame
                 .w(width)
@@ -304,11 +327,30 @@ impl Body {
                 .when(column.align == Align::End, |cell| cell.justify_end()),
             None => sized(frame, column, self.narrowest),
         };
+        let frame = frame.when_some(
+            self.on_cell_press.clone().filter(|_| !editing),
+            |frame, press| {
+                let (key, at) = (row.key.clone(), column.key.clone());
+                frame.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    press(&key, &at, window, cx);
+                })
+            },
+        );
         let content = match editing.then(|| self.editor.read(cx).field()).flatten() {
             Some(field) => {
                 let editor = self.editor.clone();
+                let focus = field.read(cx).focus().clone();
                 div()
+                    .id("cell-input")
                     .w_full()
+                    // Let the input handle caret placement and selection, not row selection.
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .on_mouse_down_out(move |event, window, cx| {
+                        if event.button == MouseButton::Left && focus.is_focused(window) {
+                            window.blur(cx);
+                        }
+                    })
                     .on_key_down(move |event, window, cx| {
                         if event.keystroke.key == "escape" {
                             cx.stop_propagation();
@@ -330,10 +372,11 @@ impl Body {
             .when(
                 column.editable && !editing && self.on_edit.is_some(),
                 |frame| {
-                    let (view, editor, on_edit) = (
+                    let (view, editor, on_edit, begin) = (
                         self.view.clone(),
                         self.editor.clone(),
                         self.on_edit.clone().expect("checked"),
+                        self.on_edit_begin.clone(),
                     );
                     let (key, at, words) = (row.key.clone(), column.key.clone(), cell.words());
                     frame.cursor_text().on_click(move |event, window, cx| {
@@ -341,8 +384,12 @@ impl Body {
                             return;
                         }
                         cx.stop_propagation();
-                        let (key, at, on_edit) = (key.clone(), at.clone(), on_edit.clone());
+                        let (key, at, on_edit, begin) =
+                            (key.clone(), at.clone(), on_edit.clone(), begin.clone());
                         view.update(cx, |view, _| view.editing = Some((key.clone(), at.clone())));
+                        if let Some(begin) = begin {
+                            begin(&key, &at, window, cx);
+                        }
                         editor.update(cx, |editing, _| {
                             editing.on_commit = Some(Rc::new(move |text, window, cx| {
                                 on_edit(&key, &at, text, window, cx)

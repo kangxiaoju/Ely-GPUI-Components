@@ -13,7 +13,7 @@ use crate::{
     motion,
     primitives::{Icon, IconName, raise},
     theme::{ActiveTheme, AvatarSize, ControlSize, Elevation, IconSize, Radius, TextSize},
-    typography::Ellipsis,
+    typography::{Ellipsis, chords},
 };
 
 /// One option: a value, the label shown for it, and an optional icon and note.
@@ -29,6 +29,8 @@ pub struct Choice {
     pub avatar: Option<SharedString>,
     /// Quiet text at the row's end.
     pub note: Option<SharedString>,
+    /// The chords shown as keycaps at the row's end, in gpui key syntax.
+    pub keys: Vec<SharedString>,
     /// Shown but not pickable.
     pub disabled: bool,
     /// A section label: drawn quieter than a selectable row, never picked.
@@ -46,6 +48,7 @@ impl Choice {
             icon: None,
             avatar: None,
             note: None,
+            keys: Vec::new(),
             disabled: false,
             heading: false,
             depth: 0,
@@ -70,9 +73,16 @@ impl Choice {
         self
     }
 
-    /// Quiet text at the row's end, such as a count or a shortcut.
+    /// Quiet text at the row's end, such as a count or a kind; put shortcuts in `keys`.
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
+        self
+    }
+
+    /// A shortcut chord in gpui key syntax, such as `"secondary-1"`; each call adds one, without binding the key.
+    /// Drawn as keycaps after the note in `QuickSwitcher` and option lists such as `Select` and `Combobox`.
+    pub fn keys(mut self, keys: impl Into<SharedString>) -> Self {
+        self.keys.push(keys.into());
         self
     }
 
@@ -92,6 +102,18 @@ impl Choice {
     /// Whether a press or the keyboard can pick this row.
     pub(crate) fn pickable(&self) -> bool {
         !self.disabled && !self.heading
+    }
+
+    /// The note and then the chords, wrapping together, for a choice with keys.
+    pub(crate) fn keyed_end(&self) -> Option<Div> {
+        let note = self.note.clone().map(|note| {
+            div()
+                .debug_selector(|| "choice-note".into())
+                .min_w_0()
+                .child(note)
+                .into_any_element()
+        });
+        (!self.keys.is_empty()).then(|| chords(note, &self.keys).items_center())
     }
 }
 
@@ -121,7 +143,7 @@ pub(crate) fn step(rows: &[Choice], from: usize, by: isize) -> usize {
     from
 }
 
-/// One row: a check column when `checked` is known, then icon, label and note.
+/// One row: a check column when `checked` is known, then icon, label, note and keys.
 pub(crate) fn option_row(
     id: impl Into<ElementId>,
     choice: &Choice,
@@ -196,12 +218,18 @@ pub fn marked_row(
         .children(mark)
         .child(
             div()
+                .debug_selector(|| "option-label".into())
                 .flex_1()
                 .min_w_0()
+                .when(!choice.keys.is_empty(), |label| {
+                    label.min_w(theme.label_width() * 0.5)
+                })
                 .child(Ellipsis::new(choice.label.clone())),
         )
-        .when_some(choice.note.clone(), |row, note| {
-            row.child(div().text_color(colors.fg_subtle).child(note))
+        .map(|row| match (choice.keyed_end(), choice.note.clone()) {
+            (Some(end), _) => row.child(end.min_w_0().text_color(colors.fg_subtle)),
+            (None, Some(note)) => row.child(div().text_color(colors.fg_subtle).child(note)),
+            (None, None) => row,
         })
 }
 
@@ -339,6 +367,10 @@ pub(crate) struct Popup<'a> {
 
 impl Popup<'_> {
     pub(crate) fn render(self, window: &Window, cx: &App) -> AnyElement {
+        self.render_with_scroll(window, cx, None)
+    }
+
+    pub(crate) fn render_with_scroll(self, window: &Window, cx: &App, more: Option<Run>) -> AnyElement {
         let theme = cx.theme();
         let (anchor, pick) = (self.anchor, self.pick);
         let rows = self.rows.iter().enumerate().map(|(ix, choice)| {
@@ -369,6 +401,18 @@ impl Popup<'_> {
             .max_h(theme.list_max_height())
             .overflow_y_scroll()
             .when_some(self.scroll, |list, handle| list.track_scroll(handle))
+            .when_some(self.scroll.zip(more), |list, (scroll, more)| {
+                let scroll = scroll.clone();
+                list.on_scroll(move |event, window, cx| {
+                    let row = cx.theme().control_height(ControlSize::Md).to_pixels(window.rem_size());
+                    let delta = event.delta.pixel_delta(row).y;
+                    if delta >= Pixels::ZERO { return; }
+                    let remaining = scroll.max_offset().y + scroll.offset().y + delta;
+                    if remaining <= row * 2.0 {
+                        more(window, cx);
+                    }
+                })
+            })
             .p_1()
             .flex()
             .flex_col()

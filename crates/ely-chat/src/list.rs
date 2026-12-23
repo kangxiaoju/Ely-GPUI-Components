@@ -46,6 +46,7 @@ pub struct MessageList {
     count: usize,
     render: RenderItem,
     content_revision: Option<(u64, Range<usize>)>,
+    rail: Option<Box<dyn FnOnce(ListState, &mut Window, &mut App) -> AnyElement>>,
 }
 
 impl MessageList {
@@ -60,7 +61,14 @@ impl MessageList {
             count,
             render: Rc::new(render),
             content_revision: None,
+            rail: None,
         }
+    }
+
+    /// Bind a trailing navigation rail and scrollbar to this list's own scroll state.
+    pub fn navigation(mut self, rail: impl FnOnce(ListState, &mut Window, &mut App) -> AnyElement + 'static) -> Self {
+        self.rail = Some(Box::new(rail));
+        self
     }
 
     /// Remeasure `changed_rows` once when `revision` changes, preserving the reader's anchor.
@@ -132,9 +140,16 @@ impl RenderOnce for MessageList {
         };
         let render = self.render;
         let (down, settled) = (feed.clone(), feed.clone());
+        let navigation = self.rail.is_some();
+        let rail = self.rail.map(|build| build(state.clone(), window, cx));
+        let bar = navigation.then(|| crate::layout::Scrollbar::new(
+            (self.id.clone(), "scrollbar"), &state, gpui::Axis::Vertical,
+        ));
+        let gutter = cx.theme().scrollbar_track();
         div()
             .relative()
             .size_full()
+            .when(navigation, |outer| outer.flex().flex_row().pr(gutter))
             // gpui's list lays rows at content width.
             .child(
                 list(state, move |ix, window, cx| {
@@ -143,14 +158,21 @@ impl RenderOnce for MessageList {
                         .child(render(ix, window, cx))
                         .into_any_element()
                 })
-                .size_full(),
+                .size_full().when(navigation, |list| list.flex_1().min_w_0()),
             )
+            .children(rail)
+            .children(bar)
             .child(
                 canvas(
                     move |_, window, cx| {
                         let feed = settled.read(cx);
                         let held = feed.list.logical_scroll_top().item_ix >= feed.list.item_count();
-                        if feed.away && held {
+                        if navigation && !feed.away && !held {
+                            settled.update(cx, |feed, cx| {
+                                feed.away = true;
+                                cx.notify();
+                            });
+                        } else if feed.away && held {
                             log::info!("message list: back at the newest");
                             settled.update(cx, |feed, cx| {
                                 feed.away = false;

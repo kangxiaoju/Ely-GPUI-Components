@@ -19,7 +19,32 @@ pub(crate) fn bind_keys(cx: &mut App) {
     ]);
 }
 impl HtmlEmailEditor {
-    pub(crate) fn move_cell(&mut self, forward: bool, cx: &mut Context<Self>) { if self.disabled { return; } self.cancel_composition(cx); let point = self.selection.head; if let Some(EmailBlock { kind: EmailBlockKind::Table(table), .. }) = self.document.blocks.iter().find(|block| block.id == point.block) { let cell = if forward { (point.cell + 1..table.cells.len()).find(|cell| table.spans.get(*cell) != Some(&0)) } else { (0..point.cell).rev().find(|cell| table.spans.get(*cell) != Some(&0)) }; if let Some(cell) = cell { self.set_selection(EmailSelection::caret(EmailPoint { block:point.block,cell,offset:0 }),cx); } } }
+    pub(crate) fn move_cell(&mut self, forward: bool, cx: &mut Context<Self>) {
+        if self.disabled || self.composition.is_some() {
+            return;
+        }
+        let point = self.selection.head;
+        let Some(block) = self.document.index_by_id(point.block)
+            .and_then(|index| self.document.block_at(index)) else { return };
+        match &block.kind {
+            EmailBlockKind::Paragraph(_) if forward && self.editable() => {
+                if let Err(error) = self.insert_text("    ", cx) {
+                    self.report(error, cx);
+                }
+            }
+            EmailBlockKind::Table(table) => {
+                let cell = if forward {
+                    (point.cell + 1..table.cells.len()).find(|cell| table.spans.get(*cell) != Some(&0))
+                } else {
+                    (0..point.cell).rev().find(|cell| table.spans.get(*cell) != Some(&0))
+                };
+                if let Some(cell) = cell {
+                    self.set_selection(EmailSelection::caret(EmailPoint { block: point.block, cell, offset: 0 }), cx);
+                }
+            }
+            _ => {}
+        }
+    }
     pub(crate) fn move_horizontal(&mut self, forward: bool, extend: bool, cx: &mut Context<Self>) {
         if self.disabled { return; }
         if !extend && self.selection.anchor != self.selection.head { if let Ok((start,end)) = self.document.ordered_selection(&self.selection) { self.set_selection(EmailSelection::caret(if forward { end } else { start }), cx); } return; }

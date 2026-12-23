@@ -348,6 +348,7 @@ pub struct DocumentViewer {
     title: SharedString,
     source: Rc<dyn PageSource>,
     cache_pixel_budget: usize,
+    state: Option<Entity<DocumentViewerState>>,
     zoom: f32,
     on_zoom: Option<OnZoom>,
     thumbnails: bool,
@@ -385,6 +386,7 @@ impl DocumentViewer {
             title: title.into(),
             source: Rc::new(source),
             cache_pixel_budget: DEFAULT_CACHE_BUDGET,
+            state: None,
             zoom: 1.0,
             on_zoom: None,
             thumbnails: false,
@@ -392,6 +394,14 @@ impl DocumentViewer {
             notes: Vec::new(),
             on_note: None,
         }
+    }
+
+    /// Uses owner-held navigation state so unmounting the viewer keeps its reading position.
+    /// Keep one state entity per document/source revision; zoom remains controlled by `zoom`.
+    /// Decoded page images still use the viewer's bounded, mount-local cache.
+    pub fn state(mut self, state: &Entity<DocumentViewerState>) -> Self {
+        self.state = Some(state.clone());
+        self
     }
 
     /// Caps retained decoded page and thumbnail pixels.
@@ -452,9 +462,13 @@ impl DocumentViewer {
     }
 }
 
-/// The viewer's own state: its scroll, the page in view, the width it fits, whether presses pin notes, and the hit last brought into view.
+/// Navigation state an owner can retain while a document viewer is unmounted.
+///
+/// Create with `cx.new(|_| DocumentViewerState::default())` and pass it to
+/// [`DocumentViewer::state`] on every render. A fresh entity starts at the first page;
+/// dropping it releases the reading position. It does not own the page source or cache.
 #[derive(Default)]
-struct Desk {
+pub struct DocumentViewerState {
     scroll: ScrollHandle,
     page: usize,
     width: f32,
@@ -464,7 +478,18 @@ struct Desk {
 
 impl RenderOnce for DocumentViewer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let desk = window.use_keyed_state((self.id.clone(), "desk"), cx, |_, _| Desk::default());
+        let desk = match self.state {
+            Some(state) => {
+                let observation = window.use_keyed_state((self.id.clone(), "observe-state"), cx, |_, cx| {
+                    cx.observe(&state, |_, _, cx| cx.notify())
+                });
+                let _ = observation.read(cx);
+                state
+            }
+            None => window.use_keyed_state((self.id.clone(), "desk"), cx, |_, _| {
+                DocumentViewerState::default()
+            }),
+        };
         let cache = window.use_keyed_state((self.id.clone(), "page-cache"), cx, |_, _| {
             PageCache::new(self.cache_pixel_budget)
         });

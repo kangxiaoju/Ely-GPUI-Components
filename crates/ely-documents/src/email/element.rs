@@ -3,7 +3,6 @@ use gpui::{prelude::*, AnyElement, App, AvailableSpace, Bounds, Context, Element
 use super::{actions::*, editor::HtmlEmailEditor, model::EmailSelection};
 
 pub(crate) struct EmailBodyElement { editor: Entity<HtmlEmailEditor>, images: Vec<AnyElement> }
-impl IntoElement for EmailBodyElement { type Element = Self; fn into_element(self) -> Self { self } }
 impl Element for EmailBodyElement {
     type RequestLayoutState = ();
     type PrepaintState = ();

@@ -64,7 +64,7 @@ impl Draw<'_> {
                 })
                 .when(row == 0, |cell| {
                     cell.font_weight(FontWeight::MEDIUM)
-                        .text_color(colors.fg_muted)
+                        .text_color(if self.chat { colors.info } else { colors.fg_muted })
                 });
             drawn.style().flex_grow = Some(span as f32);
             let inside = match open {

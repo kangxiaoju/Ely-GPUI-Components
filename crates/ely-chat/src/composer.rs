@@ -247,59 +247,101 @@ fn matches_offer(label: &str, query: &str, slash: bool) -> bool {
     }
 }
 
+fn offer_rank(label: &str, query: &str, mark: char) -> Option<(u8, usize)> {
+    let query = query.trim();
+    if query.is_empty() { return Some((0, 0)); }
+    let label = label.to_lowercase();
+    let label = if mark == '/' { label.trim_start_matches('/') } else { &label };
+    if label == query { return Some((0, 0)); }
+    if label.starts_with(query) { return Some((1, 0)); }
+    if let Some(at) = label.find(query) { return Some((2, at)); }
+    if mark == '/' && matches_offer(label, query, true) { return Some((3, 0)); }
+    let mut chars = label.char_indices();
+    let mut start = None;
+    let mut end = 0;
+    for ch in query.chars().filter(|ch| !ch.is_whitespace()) {
+        let (at, found) = chars.find(|&(_, candidate)| candidate == ch)?;
+        start.get_or_insert(at);
+        end = at + found.len_utf8();
+    }
+    start.map(|start| (4, end - start))
+}
+
+type Choices = Rc<Vec<Choice>>;
+
+#[derive(Default)]
+struct OfferCache {
+    source: std::rc::Weak<Vec<Choice>>,
+    mark: char,
+    query: String,
+    rows: Choices,
+}
+
+impl OfferCache {
+    fn rank(&mut self, listed: &Choices, mark: char, query: &str) -> Choices {
+        if query.trim().is_empty() { return listed.clone(); }
+        let source = Rc::downgrade(listed);
+        if self.source.ptr_eq(&source) && self.mark == mark && self.query == query {
+            return self.rows.clone();
+        }
+        let mut ranked: Vec<_> = listed.iter().filter_map(|choice| {
+            offer_rank(&choice.label, query, mark).map(|rank| (rank, choice))
+        }).collect();
+        ranked.sort_by_key(|(rank, _)| *rank);
+        self.source = source;
+        self.mark = mark;
+        query.clone_into(&mut self.query);
+        self.rows = Rc::new(ranked.into_iter().map(|(_, choice)| choice.clone()).collect());
+        self.rows.clone()
+    }
+}
+
 /// The rows a composer offers at `/`, `@` or `#`, and what a pick does.
 fn offers(
     id: ElementId,
     field: &Entity<TextInput>,
-    commands: &[Choice],
-    context: &[Choice],
-    projects: &[Choice],
-    on_command: Option<OnValue>,
-    on_mention: Option<OnValue>,
-    on_project: Option<OnValue>,
+    prompt: &PromptInput,
+    cache: &std::cell::RefCell<OfferCache>,
     cx: &App,
-) -> Suggestions {
+) -> (Suggestions<Choices>, SharedString) {
     let input = field.read(cx);
-    let (text, caret) = (input.text().to_string(), input.cursor());
-    let active = composer_trigger(&text, caret);
+    let (text, caret) = (input.text(), input.cursor());
+    let active = composer_trigger(text, caret);
     let query = active.map_or(String::new(), |(at, mark)| {
         text[at + mark.len_utf8()..caret].to_lowercase()
     });
-    let (listed, run) = match active {
-        Some((_, '/')) => (commands, on_command),
-        Some((_, '#')) => (projects, on_project),
-        Some(_) => (context, on_mention),
-        None => (&[][..], None),
+    let source = match active {
+        Some((_, '/')) => prompt.commands.as_ref(),
+        Some((_, '#')) => prompt.projects.as_ref(),
+        Some(_) => prompt.context.as_ref(),
+        None => None,
     };
-    let found: Vec<Choice> = listed
-        .iter()
-        .filter(|choice| matches_offer(&choice.label, &query, active.is_some_and(|(_, mark)| mark == '/')))
-        .cloned()
-        .collect();
-    let rows = if run.is_some() {
-        found.clone()
-    } else {
-        Vec::new()
+    let rows = match (active, source) {
+        (Some((_, '@')), Some((listed, _))) if prompt.ranked_context => listed.clone(),
+        (Some((_, mark)), Some((listed, _))) => cache.borrow_mut().rank(listed, mark, &query),
+        _ => Rc::default(),
     };
+    let run = source.map(|(_, run)| run.clone());
+    let values = rows.clone();
+    let page_key: SharedString = active.map_or(String::new(), |(_, mark)| format!("{mark}{query}")).into();
     let (state, field) = (field.clone(), field.clone());
     let pick: Pick = Rc::new(move |ix: usize, window: &mut Window, cx: &mut App| {
-        let (at, caret) = (
-            active.expect("rows show at a trigger").0,
-            field.read(cx).cursor(),
-        );
+        let (Some((at, mark)), Some(value)) = (active, values.get(ix)) else { return; };
+        let input = field.read(cx);
+        let caret = input.cursor();
+        if composer_trigger(input.text(), caret) != Some((at, mark))
+            || input.text().get(at + mark.len_utf8()..caret).is_none_or(|text| text.to_lowercase() != query)
+        { return; }
         replace_trigger(&field, at, caret, "", cx);
-        log::info!("composer: picked {}", found[ix].value);
-        if let Some(run) = &run {
-            run(&found[ix].value, window, cx);
-        }
+        if let Some(run) = &run { run(&value.value, window, cx); }
     });
-    Suggestions {
+    (Suggestions {
         id,
         state,
         trigger: active.map(|(at, _)| at),
         rows,
         pick,
-    }
+    }, page_key)
 }
 
 /// Where a message is written: its attachments and context above, the field, and a row of the owner's tools with send. Enter sends, Shift-Enter breaks the line; `/` at the start offers commands and `@` offers context; files dropped on it attach.
@@ -317,13 +359,15 @@ fn offers(
 pub struct PromptInput {
     id: ElementId,
     field: Entity<TextInput>,
+    enter_while_busy: bool,
     on_send: Run,
     on_stop: Option<Run>,
     above: SmallVec<[AnyElement; 2]>,
     tools: SmallVec<[AnyElement; 4]>,
-    commands: (Vec<Choice>, Option<OnValue>),
-    context: (Vec<Choice>, Option<OnValue>),
-    projects: (Vec<Choice>, Option<OnValue>),
+    commands: Option<(Choices, OnValue)>,
+    context: Option<(Choices, OnValue)>,
+    ranked_context: bool,
+    projects: Option<(Choices, OnValue)>,
     on_drop: Option<OnPaths>,
 }
 
@@ -337,13 +381,15 @@ impl PromptInput {
         Self {
             id: id.into(),
             field: field.clone(),
+            enter_while_busy: false,
             on_send: Rc::new(on_send),
             on_stop: None,
             above: SmallVec::new(),
             tools: SmallVec::new(),
-            commands: (Vec::new(), None),
-            context: (Vec::new(), None),
-            projects: (Vec::new(), None),
+            commands: None,
+            context: None,
+            ranked_context: false,
+            projects: None,
             on_drop: None,
         }
     }
@@ -351,6 +397,13 @@ impl PromptInput {
     /// While an answer streams: send becomes stop.
     pub fn busy(mut self, on_stop: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_stop = Some(Rc::new(on_stop));
+        self
+    }
+
+    /// Keep Enter routed to the send handler for hosts with a pending-message queue.
+    /// The button still stops the current response.
+    pub fn enter_while_busy(mut self) -> Self {
+        self.enter_while_busy = true;
         self
     }
 
@@ -368,31 +421,56 @@ impl PromptInput {
 
     /// Commands offered at `/` at the start; `on_command` gets the one picked.
     pub fn commands(
-        mut self,
+        self,
         commands: impl IntoIterator<Item = Choice>,
         on_command: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.commands = (commands.into_iter().collect(), Some(Rc::new(on_command)));
-        self
+        self.shared_commands(Rc::new(commands.into_iter().collect()), on_command)
     }
 
     /// Context offered at `@`; `on_mention` gets the one picked.
     pub fn context(
-        mut self,
+        self,
         context: impl IntoIterator<Item = Choice>,
         on_mention: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.context = (context.into_iter().collect(), Some(Rc::new(on_mention)));
-        self
+        self.shared_context(Rc::new(context.into_iter().collect()), false, on_mention)
+    }
+
+    /// Uses a query-specific, already ranked page source for `@`.
+    pub fn ranked_context(
+        self,
+        context: impl IntoIterator<Item = Choice>,
+        on_mention: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.shared_context(Rc::new(context.into_iter().collect()), true, on_mention)
     }
 
     /// Projects offered at `#`; `on_project` gets the one picked.
     pub fn projects(
-        mut self,
+        self,
         projects: impl IntoIterator<Item = Choice>,
         on_project: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.projects = (projects.into_iter().collect(), Some(Rc::new(on_project)));
+        self.shared_projects(Rc::new(projects.into_iter().collect()), on_project)
+    }
+
+    /// Reuse immutable slash choices without collecting them on each render.
+    pub fn shared_commands(mut self, rows: Choices, pick: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.commands = Some((rows, Rc::new(pick)));
+        self
+    }
+
+    /// Reuse immutable project choices.
+    pub fn shared_projects(mut self, rows: Choices, pick: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.projects = Some((rows, Rc::new(pick)));
+        self
+    }
+
+    /// Reuse file choices; pre-ranked results already reflect the current query.
+    pub fn shared_context(mut self, rows: Choices, ranked: bool, pick: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.context = Some((rows, Rc::new(pick)));
+        self.ranked_context = ranked;
         self
     }
 
@@ -408,20 +486,19 @@ impl PromptInput {
 
 impl RenderOnce for PromptInput {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let cache = window.use_keyed_state((self.id.clone(), "offer-cache"), cx, |_, _| {
+            std::cell::RefCell::new(OfferCache::default())
+        });
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let ready = !self.field.read(cx).text().trim().is_empty();
         let focused = self.field.read(cx).focus().contains_focused(window, cx);
         let (send, enter) = (self.on_send.clone(), self.on_send.clone());
-        let suggestions = offers(
+        let (suggestions, page_key) = offers(
             (self.id.clone(), "offers").into(),
             &self.field,
-            &self.commands.0,
-            &self.context.0,
-            &self.projects.0,
-            self.commands.1.clone(),
-            self.context.1.clone(),
-            self.projects.1.clone(),
+            &self,
+            cache.read(cx),
             cx,
         );
         let button = SendButton::new((self.id.clone(), "send"), ready, move |window, cx| {
@@ -431,7 +508,7 @@ impl RenderOnce for PromptInput {
             Some(stop) => button.busy(move |window, cx| stop(window, cx)),
             None => button,
         };
-        let busy = self.on_stop.is_some();
+        let busy = self.on_stop.is_some() && !self.enter_while_busy;
         let body = div()
             .id(self.id.clone())
             .relative()
@@ -449,7 +526,7 @@ impl RenderOnce for PromptInput {
             .bg(colors.surface)
             .children(self.above)
             .child(
-                suggestions.wrap(
+                suggestions.wrap_paged(
                     div()
                         .capture_action(move |_: &Enter, window, cx| {
                             cx.stop_propagation();
@@ -462,6 +539,8 @@ impl RenderOnce for PromptInput {
                         .child(self.field.clone()),
                     window,
                     cx,
+                    page_key,
+                    12,
                 ),
             )
             .child(
@@ -482,6 +561,29 @@ impl RenderOnce for PromptInput {
 #[cfg(test)]
 mod command_query_tests {
     use super::*;
+
+    #[test]
+    fn ranking_tracks_query_and_replacement_of_same_size_catalog() {
+        let mut cache = OfferCache::default();
+        let source = Rc::new(vec![Choice::new("a", "/Alpha"), Choice::new("b", "/Beta")]);
+        let first = cache.rank(&source, '/', "beta");
+        assert_eq!(first[0].value.as_ref(), "b");
+        assert!(Rc::ptr_eq(&first, &cache.rank(&source, '/', "beta")));
+        assert_eq!(cache.rank(&source, '/', "alpha")[0].value.as_ref(), "a");
+        let changed = Rc::new(vec![Choice::new("a", "/Alpha").disabled(), Choice::new("b", "/Beta")]);
+        assert!(cache.rank(&changed, '/', "alpha")[0].disabled);
+        assert!(Rc::ptr_eq(&changed, &cache.rank(&changed, '/', "")));
+    }
+
+    #[test]
+    fn offer_rank_prefers_exact_and_prefix_over_substring_and_fuzzy() {
+        let ranking = ["/project", "/project alpha", "/find project", "/private objects"]
+            .map(|label| offer_rank(label, "project", '/'));
+        assert!(ranking.iter().all(Option::is_some));
+        assert!(ranking.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(offer_rank("AlphaProject", "apj", '#').is_some());
+        assert!(offer_rank("/Task Login form fails", "fails task", '/').is_some());
+    }
 
     #[test]
     fn slash_arguments_keep_the_original_trigger_and_filter_all_words() {

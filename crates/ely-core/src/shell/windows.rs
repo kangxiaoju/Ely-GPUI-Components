@@ -114,7 +114,7 @@ pub fn open_hosted<T: IntoElement + Clone + 'static>(
         cx.new(|_| Hosted::new(content, focus))
     });
     cx.spawn(async move |_| {
-        let handle = opening?;
+        let handle = opening.await?;
         crate::info!("window: opened");
         Ok(handle)
     })
@@ -160,7 +160,7 @@ impl WindowManager {
         };
         let opening = cx.open_window(options, build);
         cx.spawn(async move |cx| {
-            let opened = opening;
+            let opened = opening.await;
             cx.update(|cx| {
                 let manager = cx.default_global::<WindowManager>();
                 manager.opening.retain(|(pending, _)| *pending != id);
@@ -272,7 +272,7 @@ impl MiniWindow {
             move |_, cx| cx.new(|_| MiniWindow { title, view, back })
         });
         cx.spawn(async move |_| {
-            let handle = opening?;
+            let handle = opening.await?;
             crate::info!("mini window: opened at {:?}", corner);
             Ok(handle)
         })

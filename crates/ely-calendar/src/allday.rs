@@ -13,6 +13,7 @@ use super::{
 };
 use crate::{
     forms::OnValue,
+    i18n,
     theme::{ActiveTheme, TextSize},
     typography::format,
 };
@@ -127,7 +128,9 @@ impl RenderOnce for AllDayRow {
         });
         div()
             .relative()
-            .h(pad * 2.0 + pitch * lanes as f32 - gap)
+            .flex_none()
+            .h((pad * 2.0 + pitch * lanes as f32 - gap)
+                .max(theme.text_size(TextSize::Xs).to_pixels(rem) * 1.5 + pad * 2.0))
             .border_b_1()
             .border_color(theme.colors.border)
             .child(
@@ -139,11 +142,12 @@ impl RenderOnce for AllDayRow {
                     .h_full()
                     .flex()
                     .justify_end()
-                    .pt_1p5()
+                    .pt_1()
+                    .line_height(relative(1.4))
                     .pr_2()
                     .text_size(theme.text_size(TextSize::Xs))
                     .text_color(theme.colors.fg_subtle)
-                    .child("All day"),
+                    .child(i18n::text(cx, "calendar.week.all_day", &[])),
             )
             .child(
                 div()

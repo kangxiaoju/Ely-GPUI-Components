@@ -59,6 +59,15 @@ impl fmt::Debug for IconName {
 }
 
 icons! {
+    Snowflake => "snowflake",
+    LoaderPinwheel => "loader-pinwheel",
+    BadgePercent => "badge-percent",
+    Drone => "drone",
+    Tornado => "tornado",
+    // Brand glyphs from Simple Icons (CC0 artwork; respective trademarks apply).
+    MySqlBrand => "yu-mysql",
+    PostgresBrand => "yu-postgresql",
+    RedisBrand => "yu-redis",
     AArrowDown => "a-arrow-down",
     AArrowUp => "a-arrow-up",
     Accessibility => "accessibility",

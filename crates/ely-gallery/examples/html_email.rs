@@ -18,7 +18,7 @@ fn main() {
         Theme::set_mode_now(if std::env::var("EMAIL_THEME").as_deref() == Ok("dark") { Mode::Dark } else { Mode::Light }, cx);
         let html = "<p>Hello <strong>team</strong>, <span style='font-size:28pt'>HTML</span> email.</p><p>中文输入、emoji 🦀、العربية and Latin.</p><ul><li>First item</li><li>Second item</li></ul><table><tr><td>A</td><td>B</td></tr><tr><td colspan='2'>Merged summary</td></tr></table>";
         let document = EmailDocument::from_html(html).expect("example HTML");
-        cx.open_window(WindowOptions {
+        cx.open_window_sync(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(900.), px(700.)), cx))),
             titlebar: Some(TitlebarOptions { title: Some("Ely HTML Email Editor".into()), ..Default::default() }),
             ..Default::default()

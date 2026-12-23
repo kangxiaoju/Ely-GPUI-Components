@@ -37,6 +37,7 @@ impl CodeEditor {
     /// New text with no history: undo starts here.
     pub fn reset(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.buffer = Buffer::new(text);
+        self.invalidate_syntax();
         self.selections = vec![Selection::caret(0)];
         self.history = History::default();
         self.folded.clear();

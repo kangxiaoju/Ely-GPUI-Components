@@ -27,6 +27,67 @@ pub use tokens::{
     AvatarSize, ContainerSize, ControlSize, Density, Elevation, IconSize, Radius, TextSize,
 };
 
+// Slot order is part of the name-to-color mapping. Keep adjacent slots distinct.
+const MARK_RGB: [u32; 32] = [
+    0xbd93f9, 0x8be9fd, 0xffa6c9, 0x83edbd, 0xffcc89, 0x94b7ff, 0xf4a2ed, 0xe3ef90,
+    0x88ded6, 0xff9f98, 0xaea6ff, 0xa7ec92, 0xffafdf, 0x83cdff, 0xffdf86, 0xd8a4ff,
+    0x8af5da, 0xffb584, 0x91a4fa, 0xc6ee91, 0xff92b1, 0x7ee2f2, 0xe7afff, 0xffef9a,
+    0x9cd8ff, 0xffb7ac, 0x79dfaa, 0xc6b7ff, 0xff99da, 0x9ae7cd, 0xffd2a8, 0xa5c5ff,
+];
+
+/// Fixed identity colors with readable text on solid and translucent surfaces.
+#[derive(Clone, Copy, Debug)]
+pub struct SoftMark {
+    /// Bright edge and dot color.
+    pub accent: gpui::Hsla,
+    /// Foreground for translucent surfaces.
+    pub ink: gpui::Hsla,
+    /// Translucent resting background.
+    pub fill: gpui::Hsla,
+    /// Translucent pointer highlight.
+    pub hover: gpui::Hsla,
+    /// Translucent selection highlight.
+    pub selected: gpui::Hsla,
+    /// Foreground for the unmodified solid accent.
+    pub logo_ink: gpui::Hsla,
+}
+
+impl SoftMark {
+    /// Original solid avatar hash, ignoring whitespace without allocating a name.
+    pub fn slot(name: &str) -> usize {
+        let hash = name.split_whitespace().flat_map(str::bytes).fold(0u32, |hash, byte| {
+            hash.wrapping_mul(31).wrapping_add(u32::from(byte))
+        });
+        hash as usize % MARK_RGB.len()
+    }
+
+    /// Resolve the fixed accent and adapt only the translucent surface to the theme.
+    pub fn from_slot(colors: &Palette, dark: bool, slot: usize) -> Self {
+        let accent = gpui::Hsla::from(gpui::rgb(MARK_RGB[slot % MARK_RGB.len()]));
+        let foreground = |base| {
+            if contrast(gpui::black(), base) >= contrast(gpui::white(), base) {
+                gpui::black()
+            } else {
+                gpui::white()
+            }
+        };
+        let logo_ink = foreground(accent);
+        let ink = foreground(over(accent.alpha(if dark { 0.20 } else { 0.32 }), colors.surface));
+        let wash = |mut alpha: f32| {
+            for _ in 0..12 {
+                let fill = accent.alpha(alpha);
+                if [colors.bg, colors.surface, colors.sunken, colors.hover].iter()
+                    .all(|base| contrast(ink, over(fill, *base)) >= 4.5) { return fill; }
+                alpha *= 0.85;
+            }
+            accent.alpha(alpha)
+        };
+        Self { accent, ink, fill: wash(if dark { 0.20 } else { 0.32 }),
+            hover: wash(if dark { 0.28 } else { 0.43 }),
+            selected: wash(if dark { 0.36 } else { 0.54 }), logo_ink }
+    }
+}
+
 const FRAME: Duration = Duration::from_millis(8);
 
 /// Light or dark.
@@ -130,6 +191,11 @@ impl Theme {
     /// Whether the mode is dark.
     pub fn is_dark(&self) -> bool {
         self.mode == Mode::Dark
+    }
+
+    /// Resolve the stable color for this display name.
+    pub fn soft_mark(&self, name: &str) -> SoftMark {
+        SoftMark::from_slot(&self.colors, self.is_dark(), SoftMark::slot(name))
     }
 
     /// Cross-fades the palette to `mode`.

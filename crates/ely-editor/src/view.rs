@@ -169,6 +169,94 @@ impl CodeEditor {
         )
     }
 
+    // The native scrollbar owns dragging. Only status spans are painted here;
+    // never sample text or syntax, and bound the number of quads by track height.
+    fn overview_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        use super::decor::GitMark;
+        use crate::primitives::Severity;
+        let theme = cx.theme();
+        let colors = &theme.colors;
+        let scroll = self.scroll_handle();
+        let lines = self.buffer.lines().max(1);
+        let height = f32::from(self.metrics.height).max(1.0);
+        let slots = ((height / 6.0).floor() as usize).clamp(1, 1024);
+        let mut bins = vec![None::<(u8, usize, gpui::Hsla)>; slots];
+        let mut mark = |first: usize, last: usize, priority, color| {
+            let start = first.min(lines - 1) * slots / lines;
+            let end = last.min(lines - 1) * slots / lines;
+            for (i, bin) in bins.iter_mut().enumerate().take(end + 1).skip(start) {
+                if bin.is_none_or(|(rank, _, _)| rank < priority) {
+                    *bin = Some((priority, first.max(i * lines / slots).min(lines - 1), color));
+                }
+            }
+        };
+        for (range, kind) in &self.marks.overview_changes {
+            let (rank, color) = match kind {
+                GitMark::Added => (1, colors.success),
+                GitMark::Modified => (2, colors.info),
+                GitMark::Deleted => (3, colors.danger),
+            };
+            mark(range.start, range.end.saturating_sub(1), rank, color);
+        }
+        for (span, _) in &self.marks.backgrounds {
+            let at = self.buffer.line_of(span.start);
+            mark(at, at, 4, colors.accent);
+        }
+        for problem in &self.marks.diagnostics {
+            let (rank, color) = match problem.severity {
+                Severity::Danger => (6, colors.danger),
+                Severity::Warning => (5, colors.warning),
+                _ => continue,
+            };
+            let at = self.buffer.line_of(problem.range.start);
+            mark(at, at, rank, color);
+        }
+        let hits = bins.clone();
+        let editor = cx.entity();
+        let track = theme.scrollbar_track();
+        let thickness = theme.scrollbar_thickness();
+        let bar = Scrollbar::new(("editor-scrollbar-y", cx.entity_id().as_u64()), &scroll, gpui::Axis::Vertical)
+            .on_track_click(move |event, window, cx| {
+                editor.update(cx, |editor, cx| {
+                    let handle = editor.scroll_handle();
+                    let bounds = handle.bounds();
+                    if bounds.size.height <= Pixels::ZERO { return; }
+                    let ratio = ((event.position().y - bounds.origin.y) / bounds.size.height).clamp(0.0, 1.0);
+                    let bin = ((ratio * slots as f32) as usize).min(slots - 1);
+                    let row = if let Some((_, target, _)) = hits[bin] {
+                        editor.frame.rows.iter().enumerate().rev().find_map(|(i, r)| match r {
+                            Row::Line(at) if *at <= target => Some(i as f32),
+                            _ => None,
+                        }).unwrap_or(0.0)
+                    } else { ratio * editor.frame.rows.len() as f32 };
+                    let top = (editor.frame.line * row - bounds.size.height / 2.0)
+                        .clamp(Pixels::ZERO, handle.max_offset().y.max(Pixels::ZERO));
+                    handle.set_offset(point(handle.offset().x, -top));
+                    window.refresh();
+                    cx.notify();
+                });
+            });
+        div().id("editor-overview").debug_selector(|| "editor-overview".into())
+            .relative().flex_none().w(track).h_full().overflow_hidden()
+            .child(bar)
+            .child(canvas(|_,_,_| {}, move |bounds, _, window, _| {
+                let step = bounds.size.height / slots as f32;
+                let width = thickness.to_pixels(window.rem_size()).min(bounds.size.width);
+                let x = bounds.origin.x + (bounds.size.width - width) / 2.0;
+                let mut i = 0;
+                while i < slots {
+                    let Some((rank, _, color)) = bins[i] else { i += 1; continue };
+                    let start = i;
+                    i += 1;
+                    while i < slots && bins[i].is_some_and(|(next,_,_)| next == rank) { i += 1; }
+                    let y = bounds.origin.y + step * (start as f32 + 0.25);
+                    let h = step * ((i - start) as f32 - 0.5);
+                    window.paint_quad(fill(Bounds::new(point(x, y), size(width, h)), color));
+                }
+            }).absolute().top_0().left_0().size_full())
+            .into_any_element()
+    }
+
     fn minimap_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let colors = cx.theme().colors.clone();
         let (advance, line) = (self.frame.advance, self.frame.line);
@@ -328,6 +416,9 @@ impl CodeEditor {
     pub fn center_again(&mut self) {
         self.centered = None;
     }
+
+    /// Whether soft wrapping is enabled.
+    pub fn soft_wrap(&self) -> bool { self.options.wrap }
 
     /// Wraps long lines at the view's width when on; off, they run past its edge.
     pub fn set_soft_wrap(&mut self, on: bool, cx: &mut Context<Self>) {
@@ -629,7 +720,8 @@ impl Render for CodeEditor {
                     .min_h_0()
                     .flex()
                     .child(body)
-                    .children(self.options.minimap.then(|| self.minimap_view(cx))),
+                    .children(self.options.overview.then(|| self.overview_view(cx)))
+                    .children((self.options.minimap && !self.options.overview).then(|| self.minimap_view(cx))),
             )
             .children(sideways.then(|| Scrollbar::new(("editor-scrollbar-x", cx.entity_id().as_u64()), &self.scroll_handle(), gpui::Axis::Horizontal)))
             .child(

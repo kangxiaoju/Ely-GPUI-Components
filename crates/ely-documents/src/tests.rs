@@ -1,5 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
+use gpui::prelude::FluentBuilder;
 use gpui::{
     App, AppContext as _, Bounds, Context, Entity, Focusable, ImageSource, IntoElement, Modifiers,
     ParentElement, Pixels, Point, Render, ScrollDelta, ScrollEvent, Size, Styled,
@@ -405,6 +406,72 @@ fn wheel(down: f32, cx: &mut VisualTestContext) {
         source: gpui::ScrollSource::Pointer,
     });
     settle(cx);
+}
+
+struct RetainedReader {
+    state: Entity<super::DocumentViewerState>,
+    mounted: bool,
+    noted: Noted,
+}
+
+impl Render for RetainedReader {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let noted = self.noted.clone();
+        div().size_full().when(self.mounted, |body| {
+            let pages: Vec<DocPage> = (0..5)
+                .map(|ix| DocPage {
+                    source: format!("retained-page-{ix}.png").into(),
+                    width: 400.0,
+                    height: 1000.0,
+                })
+                .collect();
+            body.child(
+                DocumentViewer::new("retained-viewer", "report.pdf", pages)
+                    .state(&self.state)
+                    .thumbnails()
+                    .zoom(1.5, |_, _, _| {})
+                    .notes(Vec::new(), move |page, at, _, _| {
+                        *noted.borrow_mut() = Some((page, at));
+                    }),
+            )
+        })
+    }
+}
+
+#[gpui::test]
+fn document_viewer_retains_reading_position_across_unmount(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let noted = Noted::default();
+    let capture = noted.clone();
+    let (reader, cx) = cx.add_window_view(move |_, cx| RetainedReader {
+        state: cx.new(|_| super::DocumentViewerState::default()),
+        mounted: true,
+        noted: capture,
+    });
+    cx.simulate_resize(size(px(1000.0), px(520.0)));
+    settle(cx);
+    wheel(3400.0, cx);
+    let before = pin(cx, &noted);
+    assert!(before.0 >= 2, "the reader has left the first page: {before:?}");
+
+    reader.update(cx, |reader, cx| {
+        reader.mounted = false;
+        cx.notify();
+    });
+    settle(cx);
+    reader.update(cx, |reader, cx| {
+        reader.mounted = true;
+        cx.notify();
+    });
+    settle(cx);
+    let at = on_pages(cx);
+    cx.simulate_click(at, Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        noted.borrow_mut().take().expect("pinning survives unmount"),
+        before,
+        "the same viewport point must address the same page and position after remount",
+    );
 }
 
 /// Turns pinning on, presses mid-page; the note asked.

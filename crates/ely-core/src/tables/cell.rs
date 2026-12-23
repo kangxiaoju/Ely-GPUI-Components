@@ -9,11 +9,19 @@ use crate::{
     typography::{Ellipsis, ExternalLink, format, tabular},
 };
 
+/// What a right press on a column header runs, with the press.
+pub(crate) type HeaderContext =
+    std::rc::Rc<dyn Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App)>;
+
 /// What a cell holds; its column says how numbers read.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cell {
     /// Nothing.
     Empty,
+    /// A missing database value: shown as `label`, edited as empty.
+    Null(SharedString),
+    /// Text the owner changed and has not saved: cut to the column, never past it.
+    Emphasis(SharedString),
     /// Text.
     Text(SharedString),
     /// A number, read as its column says.
@@ -36,9 +44,12 @@ impl Cell {
     /// The words a filter looks through and a sort compares.
     pub(crate) fn words(&self) -> SharedString {
         match self {
-            Self::Text(text) | Self::Tag(text, _) | Self::Person(text) | Self::Link(text, _) => {
-                text.clone()
-            }
+            Self::Text(text)
+            | Self::Emphasis(text)
+            | Self::Tag(text, _)
+            | Self::Person(text)
+            | Self::Link(text, _) => text.clone(),
+            Self::Null(_) => SharedString::default(),
             Self::Number(value) => value.to_string().into(),
             Self::Progress(share) => share.to_string().into(),
             Self::Duration(seconds) => {
@@ -121,10 +132,13 @@ impl Aggregate {
 ///
 /// let price = Column::new("price", "Price").prefix("$").decimals(2).aggregate(Aggregate::Sum);
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Column {
     pub(crate) key: SharedString,
     pub(crate) title: SharedString,
+    pub(crate) description: Option<SharedString>,
+    pub(crate) header_tooltip: Option<SharedString>,
+    pub(crate) header_context: Option<HeaderContext>,
     pub(crate) width: Option<Rems>,
     pub(crate) align: Align,
     pub(crate) sortable: bool,
@@ -137,12 +151,27 @@ pub struct Column {
     pub(crate) pinned: bool,
 }
 
+impl std::fmt::Debug for Column {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Column")
+            .field("key", &self.key)
+            .field("title", &self.title)
+            .field("width", &self.width)
+            .field("editable", &self.editable)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Column {
     /// A column keyed `key` titled `title`, its cells at the start.
     pub fn new(key: impl Into<SharedString>, title: impl Into<SharedString>) -> Self {
         Self {
             key: key.into(),
             title: title.into(),
+            description: None,
+            header_tooltip: None,
+            header_context: None,
             width: None,
             align: Align::Start,
             sortable: true,
@@ -154,6 +183,27 @@ impl Column {
             editable: false,
             pinned: false,
         }
+    }
+
+    /// Smaller secondary text under the column title.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// A richer hint shown while the pointer rests on the column header.
+    pub fn header_tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.header_tooltip = Some(text.into());
+        self
+    }
+
+    /// Runs on a right press over this column's header, with the press.
+    pub fn header_context(
+        mut self,
+        handler: impl Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+    ) -> Self {
+        self.header_context = Some(std::rc::Rc::new(handler));
+        self
     }
 
     /// A fixed width; columns without one share what is left.
@@ -242,6 +292,22 @@ pub(crate) fn draw(cell: &Cell, column: &Column, id: ElementId, cx: &App) -> Any
     let colors = &cx.theme().colors;
     match cell {
         Cell::Empty => div().into_any_element(),
+        Cell::Null(label) => div()
+            .min_w_0()
+            .truncate()
+            .text_color(colors.fg_muted)
+            .child(label.clone())
+            .into_any_element(),
+        Cell::Emphasis(text) => div()
+            .min_w_0()
+            .truncate()
+            .font_weight(gpui::FontWeight::MEDIUM)
+            .text_color(colors.link)
+            .child(match super::text_preview::preview(text) {
+                std::borrow::Cow::Borrowed(_) => text.clone(),
+                std::borrow::Cow::Owned(preview) => preview.into(),
+            })
+            .into_any_element(),
         // GPUI shapes and truncates this single line once. The canvas-based
         // Ellipsis repeatedly measures candidate prefixes on every scroll frame.
         Cell::Text(text) => div()

@@ -6,7 +6,7 @@ use gpui::{
 use super::setup;
 use crate::{
     forms::{
-        Checkbox, Choice, Combobox, MultiSelect, RadioGroup, Rating, Select, Slider, TextInput,
+        Checkbox, Choice, Combobox, MultiSelect, RadioGroup, Rating, Select, Slider, TagInput, TextInput,
     },
     motion,
     theme::{ActiveTheme, ControlSize, Theme},
@@ -616,4 +616,128 @@ fn the_arrows_and_keys_step_a_combobox(cx: &mut TestAppContext) {
         field.read_with(cx, |field, _| field.text().to_string()),
         "10"
     );
+}
+
+struct SuggestedTags {
+    tags: Vec<SharedString>,
+    typed: SharedString,
+    prefix: Option<char>,
+}
+
+impl Render for SuggestedTags {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (owner, typist) = (cx.entity(), cx.entity());
+        let input = TagInput::new("suggested-tags", self.tags.clone())
+            .suggestions([
+                Choice::new("lin@example.com", "林晓").note("lin@example.com"),
+                Choice::new("li@example.com", "李明").note("li@example.com"),
+            ])
+            .on_change(move |tags, _, cx| {
+                owner.update(cx, |owner, cx| {
+                    owner.tags = tags;
+                    cx.notify();
+                });
+            })
+            .on_typing(move |typed, _, cx| {
+                typist.update(cx, |owner, cx| {
+                    owner.typed = typed;
+                    cx.notify();
+                });
+            });
+        match self.prefix {
+            Some(prefix) => input.suggestion_prefix(prefix),
+            None => input,
+        }
+    }
+}
+
+fn suggested_tags(
+    prefix: Option<char>,
+    cx: &mut TestAppContext,
+) -> (Entity<SuggestedTags>, &mut VisualTestContext) {
+    setup(cx);
+    let (view, cx) = cx.add_window_view(|_, _| SuggestedTags {
+        tags: Vec::new(),
+        typed: SharedString::default(),
+        prefix,
+    });
+    cx.update(|window, cx| window.focus_next(cx));
+    (view, cx)
+}
+
+#[gpui::test]
+fn a_prefix_alone_offers_multiple_people_and_keeps_selected_tags(cx: &mut TestAppContext) {
+    let (view, cx) = suggested_tags(Some('@'), cx);
+    cx.simulate_input("@");
+    frames(cx);
+    cx.simulate_keystrokes("down enter");
+    release("enter", cx);
+    frames(cx);
+    assert_eq!(view.read_with(cx, |view, _| view.tags.clone()), ["li@example.com"]);
+    assert_eq!(view.read_with(cx, |view, _| view.typed.clone()), "");
+    cx.simulate_input("@");
+    frames(cx);
+    cx.simulate_keystrokes("enter");
+    release("enter", cx);
+    frames(cx);
+    assert_eq!(
+        view.read_with(cx, |view, _| view.tags.clone()),
+        ["li@example.com", "lin@example.com"],
+        "already selected people are excluded"
+    );
+}
+
+#[gpui::test]
+fn prefixed_names_and_addresses_pick_only_the_email(cx: &mut TestAppContext) {
+    let (view, cx) = suggested_tags(Some('@'), cx);
+    cx.simulate_input("  @林  ");
+    frames(cx);
+    cx.simulate_keystrokes("enter");
+    release("enter", cx);
+    frames(cx);
+    cx.simulate_input("@li@");
+    frames(cx);
+    cx.simulate_keystrokes("enter");
+    frames(cx);
+    assert_eq!(
+        view.read_with(cx, |view, _| view.tags.clone()),
+        ["lin@example.com", "li@example.com"]
+    );
+    assert_eq!(view.read_with(cx, |view, _| view.typed.clone()), "");
+}
+
+#[gpui::test]
+fn prefix_matching_never_changes_manual_tags_or_strips_twice(cx: &mut TestAppContext) {
+    let (view, cx) = suggested_tags(Some('@'), cx);
+    for typed in ["@@林", "user@example.net", "\"last, first\"@example.net"] {
+        cx.simulate_input(typed);
+        frames(cx);
+        cx.simulate_keystrokes("enter");
+        release("enter", cx);
+        frames(cx);
+    }
+    assert_eq!(
+        view.read_with(cx, |view, _| view.tags.clone()),
+        ["@@林", "user@example.net", "\"last, first\"@example.net"]
+    );
+}
+
+#[gpui::test]
+fn ordinary_tag_inputs_keep_literal_prefixes(cx: &mut TestAppContext) {
+    let (view, cx) = suggested_tags(None, cx);
+    cx.simulate_input("@林");
+    frames(cx);
+    cx.simulate_keystrokes("enter");
+    frames(cx);
+    assert_eq!(view.read_with(cx, |view, _| view.tags.clone()), ["@林"]);
+}
+
+#[gpui::test]
+fn escaping_prefix_suggestions_keeps_the_unresolved_words(cx: &mut TestAppContext) {
+    let (view, cx) = suggested_tags(Some('@'), cx);
+    cx.simulate_input("@林");
+    frames(cx);
+    cx.simulate_keystrokes("escape enter");
+    frames(cx);
+    assert_eq!(view.read_with(cx, |view, _| view.tags.clone()), ["@林"]);
 }

@@ -79,7 +79,7 @@ impl QuickLauncher {
             })
         });
         cx.spawn(async move |_| {
-            let handle = opening?;
+            let handle = opening.await?;
             crate::info!("quick launcher: opened");
             Ok(handle)
         })

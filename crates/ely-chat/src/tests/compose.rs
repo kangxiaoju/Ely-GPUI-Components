@@ -234,6 +234,33 @@ fn arrows_pass_disabled_rows_and_keep_the_cursor_in_view(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn scrolling_past_the_first_page_loads_the_remaining_options(cx: &mut TestAppContext) {
+    let (compose, cx) = open(false, numbered(&[]), cx);
+    cx.simulate_input("/");
+    frames(cx);
+    cx.simulate_keystrokes("up enter");
+    assert_eq!(picked(&compose, cx), ["c11"], "only the first twelve options are initially available");
+    cx.simulate_input("/");
+    frames(cx);
+    let position = cx.debug_bounds("option-list").expect("command suggestions are open").center();
+    cx.simulate_mouse_move(position, None, Modifiers::none());
+    cx.simulate_event(gpui::ScrollEvent {
+        position,
+        delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-900.0))),
+        modifiers: Modifiers::none(),
+        touch_phase: gpui::TouchPhase::Moved,
+        source: gpui::ScrollSource::Pointer,
+    });
+    frames(cx);
+    cx.simulate_keystrokes("up enter");
+    assert_eq!(picked(&compose, cx), ["c11", "c19"], "scrolling exposes the next page");
+    cx.simulate_input("/c0");
+    frames(cx);
+    cx.simulate_keystrokes("enter");
+    assert_eq!(picked(&compose, cx), ["c11", "c19", "c00"], "a new query resets the cursor");
+}
+
+#[gpui::test]
 fn the_cursor_starts_on_the_first_enabled_row(cx: &mut TestAppContext) {
     let (compose, cx) = open(false, numbered(&[0]), cx);
     cx.simulate_input("/");

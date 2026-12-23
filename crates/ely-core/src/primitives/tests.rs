@@ -190,13 +190,6 @@ struct AccessibleRaisedLabel {
     seen: Rc<RefCell<Vec<gpui::GlobalElementId>>>,
 }
 
-impl IntoElement for AccessibleRaisedLabel {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
 
 impl gpui::Element for AccessibleRaisedLabel {
     type RequestLayoutState = ();

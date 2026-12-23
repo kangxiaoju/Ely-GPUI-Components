@@ -47,6 +47,23 @@ pub use reminders::ReminderPicker;
 pub use repeat::{Ends, Frequency, Recurrence};
 pub use year::YearView;
 
+/// Shared calendar and project task surfaces, independent of tag and avatar opacity.
+pub fn task_mark(mut mark: theme::SoftMark, base: gpui::Hsla) -> theme::SoftMark {
+    use theme::{Mix, contrast, over};
+    const OPACITY: f32 = 0.80;
+    mark.fill = mark.accent.alpha(OPACITY);
+    mark.hover = mark.accent.mix(&gpui::white(), 0.08).alpha(OPACITY);
+    let resting = over(mark.fill, base);
+    let hovered = over(mark.hover, base);
+    let minimum = |ink| contrast(ink, resting).min(contrast(ink, hovered));
+    mark.ink = if minimum(gpui::black()) >= minimum(gpui::white()) {
+        gpui::black()
+    } else {
+        gpui::white()
+    };
+    mark
+}
+
 /// The days a calendar shows: jiff's range less a year at each end, so the weeks around any of them fit.
 #[doc(hidden)]
 pub fn within(day: jiff::civil::Date) -> bool {

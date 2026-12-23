@@ -46,6 +46,7 @@ pub(crate) type OnHeading = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 /// Flips the drawing's task box of this ordinal.
 pub(crate) type OnTask = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type DrawCode = Rc<dyn Fn(ElementId, Option<SharedString>, SharedString) -> AnyElement>;
+type Decorate = Rc<dyn Fn(usize, &mut dyn FnMut() -> AnyElement) -> AnyElement>;
 /// The same, where the drawn block joins the body's selection.
 type DrawCodeSeated =
     Rc<dyn Fn(ElementId, Option<SharedString>, SharedString, &CodeSelect) -> AnyElement>;
@@ -63,12 +64,16 @@ pub struct MarkdownRenderer {
     source: SharedString,
     on_link: Option<OnLink>,
     size: TextSize,
+    email_spacing: bool,
+    chat: bool,
+    decorate: Option<Decorate>,
     sections: Option<Entity<Sections>>,
     code: Option<DrawCode>,
     code_seated: Option<DrawCodeSeated>,
     base: Option<Arc<Path>>,
     /// Drawn instead of the source when given.
     blocks: Option<Rc<[Node]>>,
+    shared: Option<Arc<[Arc<Node>]>>,
     pictures: Option<Rc<Pictures>>,
     on_menu: Option<OnMenu>,
 }
@@ -81,20 +86,48 @@ impl MarkdownRenderer {
             source: source.into(),
             on_link: None,
             size: TextSize::Base,
+            email_spacing: false,
+            chat: false,
+            decorate: None,
             sections: None,
             code: None,
             code_seated: None,
             base: None,
             blocks: None,
+            shared: None,
             pictures: None,
             on_menu: None,
         }
+    }
+
+    /// Parse on a worker, preserving the renderer's line breaks and GitHub alerts.
+    pub fn parse(source: &str) -> Vec<Node> {
+        parse(source)
+    }
+
+    /// Chat hierarchy, syntax accents and a copy action on selectable code.
+    pub fn chat(mut self) -> Self {
+        self.chat = true;
+        self
+    }
+
+    /// Compose native content with a top-level block without splitting the selection.
+    pub fn decorate(mut self, f: impl Fn(usize, &mut dyn FnMut() -> AnyElement) -> AnyElement + 'static) -> Self {
+        self.decorate = Some(Rc::new(f));
+        self
     }
 
     /// Blocks made elsewhere, such as a mail's HTML.
     pub fn blocks(id: impl Into<ElementId>, blocks: Rc<[Node]>) -> Self {
         let mut this = Self::new(id, "");
         this.blocks = Some(blocks);
+        this
+    }
+
+    /// Immutable stream blocks, reusable by a worker while this frame is drawn.
+    pub fn shared_blocks(id: impl Into<ElementId>, blocks: Arc<[Arc<Node>]>) -> Self {
+        let mut this = Self::new(id, "");
+        this.shared = Some(blocks);
         this
     }
 
@@ -113,6 +146,12 @@ impl MarkdownRenderer {
     /// The body's size; headings keep theirs.
     pub fn text_size(mut self, size: TextSize) -> Self {
         self.size = size;
+        self
+    }
+
+    /// Match native email paragraphs without changing Markdown document spacing.
+    pub fn email_spacing(mut self) -> Self {
+        self.email_spacing = true;
         self
     }
 
@@ -204,6 +243,7 @@ fn drawn_text(
     (hidden, over): (&[Range<usize>], Over),
     links: Option<ElementId>,
     on_link: &Option<OnLink>,
+    chat: bool,
     cx: &App,
 ) -> (AnyElement, TextLayout) {
     let theme = cx.theme();
@@ -211,7 +251,17 @@ fn drawn_text(
     let rule = theme.underline_thickness();
     let styles: Vec<_> = (inline.styles.iter())
         .filter(|(range, _)| !hidden.contains(range))
-        .map(|(range, style)| (range.clone(), highlight(style, colors, rule)))
+        .map(|(range, style)| {
+            let mut ink = highlight(style, colors, rule);
+            if chat {
+                ink.color = match style {
+                    Style::Strong => Some(colors.chart[4]),
+                    Style::Code => Some(colors.chart[1]),
+                    _ => ink.color,
+                };
+            }
+            (range.clone(), ink)
+        })
         .chain(over)
         .collect();
     let styled = StyledText::new(inline.text.clone()).with_highlights(crate::editor::stack(styles));
@@ -250,6 +300,7 @@ struct Draw<'a> {
     sections: &'a Option<Entity<Sections>>,
     headings: std::cell::Cell<usize>,
     code: &'a Option<DrawCode>,
+    chat: bool,
     code_seated: &'a Option<DrawCodeSeated>,
     /// The size where drawing stands; headings step up.
     body: std::cell::Cell<TextSize>,
@@ -284,7 +335,7 @@ impl Draw<'_> {
                 .into_iter()
                 .chain(found)
                 .collect();
-            let (drawn, layout) = drawn_text(inline, (&[], over), links, self.hooks.on_link, cx);
+            let (drawn, layout) = drawn_text(inline, (&[], over), links, self.hooks.on_link, self.chat, cx);
             let drawn = washed_mark(drawn, washed);
             if let Some(select) = self.select {
                 select.push(&inline.text, layout.clone(), &inline.links);
@@ -296,8 +347,15 @@ impl Draw<'_> {
             return self.point_text(drawn, at, inline);
         }
         let on_link = self.hooks.on_link.clone();
+        let mut washes = found;
+        if let Some(select) = self.select {
+            washes.extend(select.over(&inline.text, cx));
+        }
         let (drawn, at) =
-            math_text::MathText::new(self.key("math"), inline.clone(), (links, on_link), found);
+            math_text::MathText::new(self.key("math"), inline.clone(), (links, on_link), washes);
+        if let Some(select) = self.select {
+            select.push_math(inline, drawn.hit_test());
+        }
         let drawn = washed_mark(drawn.into_any_element(), washed);
         self.point_text(drawn, at, inline)
     }
@@ -333,7 +391,14 @@ impl Draw<'_> {
                     .text_size(size)
                     .line_height(relative(1.3))
                     .font_weight(HEAVY)
-                    .text_color(if *level == 6 {
+                    .text_color(if self.chat {
+                        match level {
+                            1 => colors.chart[4],
+                            2 => colors.info,
+                            3 => colors.chart[1],
+                            _ => colors.fg,
+                        }
+                    } else if *level == 6 {
                         colors.fg_muted
                     } else {
                         colors.fg
@@ -413,12 +478,15 @@ impl Draw<'_> {
                     .font_family(theme.mono_family.clone())
                     .text_size(theme.text_size(TextSize::Sm) * self.scale)
                     .text_color(colors.syntax.variable)
-                    .children(language.clone().map(|name| {
-                        div()
+                    .when(self.chat || language.is_some(), |block| {
+                        block.child(div().flex().items_center().justify_between()
                             .text_size(theme.text_size(TextSize::Xs) * self.scale)
                             .text_color(colors.fg_subtle)
-                            .child(name)
-                    }))
+                            .child(language.clone().unwrap_or_default())
+                            .when(self.chat, |header| header.child(crate::buttons::CopyButton::new(
+                                self.key("copy-code"), text.clone(),
+                            ))))
+                    })
                     .child(washed_mark(code.into_any_element(), washed))
                     .into_any_element();
                 self.point_code(block, Some(layout), text, *from)
@@ -441,6 +509,10 @@ impl Draw<'_> {
                 })
                 .into_any_element(),
             Node::Image { alt, url, link, at } => {
+                if self.chat {
+                    // Chat attachments are resolved by the host, never by a model-supplied URL.
+                    return self.inline(&Inline { text: alt.clone(), ..Default::default() }, cx);
+                }
                 let mut picture = div().id(self.key("image")).child(Picture {
                     id: self.key("picture"),
                     alt: alt.clone(),
@@ -501,6 +573,27 @@ impl Draw<'_> {
                     .child(div().flex_1().flex().flex_col().children(drawn))
                     .into_any_element()
             }
+            Node::Details { summary, body } => {
+                use crate::{buttons::{Button, ButtonVariant}, layout::Collapsible, primitives::IconName};
+                let Some(select) = self.select else {
+                    return crate::layout::Accordion::new(self.key("details"))
+                        .item(crate::layout::AccordionItem::new(summary.clone()).children(self.nodes(body, cx)))
+                        .into_any_element();
+                };
+                let id = self.key("details");
+                let state = select.state.clone();
+                let open = state.read(cx).expanded.contains(&id);
+                let button = Button::new(id.clone(), summary.clone()).variant(ButtonVariant::Ghost)
+                    .icon(if open { IconName::ChevronDown } else { IconName::ChevronRight })
+                    .on_click(move |_, _, cx| state.update(cx, |selection, cx| {
+                        if open { selection.expanded.remove(&id); } else { selection.expanded.insert(id.clone()); }
+                        cx.notify();
+                    }));
+                div().flex().flex_col().child(button)
+                    .child(Collapsible::new(self.key("details-body"), open).when(open, |fold| {
+                        fold.child(div().w_full().flex().flex_col().gap_2().children(self.nodes(body, cx)))
+                    })).into_any_element()
+            }
             Node::Alert { kind, body } => self.alert(*kind, body, cx),
             Node::Toc(headings) => self.toc(headings, cx),
             Node::FrontMatter { text, from } => self.front_matter(text, *from, cx),
@@ -533,6 +626,7 @@ pub(crate) fn draw_nodes(
         sections: &None,
         headings: std::cell::Cell::new(0),
         code: &None,
+        chat: false,
         code_seated: &None,
         body: std::cell::Cell::new(TextSize::Base),
         scale,
@@ -553,13 +647,15 @@ impl RenderOnce for MarkdownRenderer {
         });
         let theme = cx.theme();
         let parsed;
-        let nodes: &[Node] = match &self.blocks {
-            Some(blocks) => blocks,
-            None => {
+        let nodes: &[Node] = match (&self.blocks, &self.shared) {
+            (Some(blocks), _) => blocks,
+            (_, Some(_)) => &[],
+            _ => {
                 parsed = parse(&self.source);
                 &parsed
             }
         };
+        let nodes = nodes.iter().chain(self.shared.iter().flat_map(|blocks| blocks.iter().map(Arc::as_ref)));
         let draw = Draw {
             id: &self.id,
             hooks: Hooks {
@@ -576,6 +672,7 @@ impl RenderOnce for MarkdownRenderer {
             sections: &self.sections,
             headings: std::cell::Cell::new(0),
             code: &self.code,
+            chat: self.chat,
             code_seated: &self.code_seated,
             body: std::cell::Cell::new(self.size),
             scale: 1.0,
@@ -588,13 +685,22 @@ impl RenderOnce for MarkdownRenderer {
         let body = div()
             .flex()
             .flex_col()
-            .gap_3()
             .text_size(theme.text_size(self.size))
-            .line_height(theme.text_size(self.size) * LINE)
-            .children(draw.nodes(nodes, cx));
+            .map(|body| if self.email_spacing {
+                body.gap(gpui::px(8.)).line_height(theme.text_size(self.size) * 1.75)
+            } else {
+                body.gap_3().line_height(theme.text_size(self.size) * LINE)
+            })
+            .children(nodes.enumerate().map(|(index, node)| {
+                let mut render = || draw.node(node, cx);
+                match &self.decorate {
+                    Some(decorate) => decorate(index, &mut render),
+                    None => render(),
+                }
+            }));
         match (gather, self.on_menu) {
             (Some(gather), Some(on_menu)) => {
-                let state = gather.finish(cx);
+                let state = gather.finish(self.chat, cx);
                 select::selectable(body, state, on_menu, cx)
             }
             _ => body,

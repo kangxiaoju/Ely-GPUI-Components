@@ -138,6 +138,7 @@ pub struct Scrollbar {
     inset: bool,
     /// The area whose hover its track holds.
     area: Option<Entity<Activity>>,
+    on_track_click: Option<Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>>,
     surface: Option<Hsla>,
 }
 
@@ -153,8 +154,18 @@ impl Scrollbar {
             rounded: true,
             inset: true,
             area: None,
+            on_track_click: None,
             surface: None,
         }
+    }
+
+    /// Handle clicks on a marked track without replacing the native thumb drag.
+    pub fn on_track_click(
+        mut self,
+        handler: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_track_click = Some(Rc::new(handler));
+        self
     }
 
     /// Rounds the thumb ends when true; square ends touch each other cleanly when false.
@@ -306,6 +317,9 @@ impl RenderOnce for Scrollbar {
             .opacity(presence)
             // Nothing beneath sees its presses.
             .block_mouse_except_scroll()
+            .when_some(self.on_track_click, |track, handler| {
+                track.on_click(move |event, window, cx| handler(event, window, cx))
+            })
             .on_drag_move(move |event: &gpui::DragMoveEvent<ThumbDrag>, window, cx| {
                 if travel <= Pixels::ZERO {
                     return;
@@ -370,6 +384,7 @@ pub struct ScrollArea {
     base: Div,
     shadows: bool,
     vertical: bool,
+    chain: bool,
     handle: Option<ScrollHandle>,
     surface: Option<Hsla>,
     body: SmallVec<[AnyElement; 2]>,
@@ -383,10 +398,17 @@ impl ScrollArea {
             base: div(),
             shadows: false,
             vertical: false,
+            chain: false,
             handle: None,
             surface: None,
             body: SmallVec::new(),
         }
+    }
+
+    /// Pass wheels to the parent when this area cannot move any farther.
+    pub fn scroll_chain(mut self) -> Self {
+        self.chain = true;
+        self
     }
 
     /// Scrolls through the owner's handle, which it can move.
@@ -454,6 +476,7 @@ impl RenderOnce for ScrollArea {
                     })
                 }
             })
+            .when(self.chain, |area| area.child(ScrollSource::from(&handle).wheel_boundary()))
             .child(
                 div()
                     .id("scroll-body")
@@ -464,7 +487,8 @@ impl RenderOnce for ScrollArea {
                     })
                     .when(!self.vertical, |body| body.overflow_scroll().pb(gutter))
                     .track_scroll(&handle)
-                    .on_scroll({
+                    .when(self.chain, |body| on_axis(body.min_h_0()))
+                    .when(!self.chain, |body| body.on_scroll({
                         let handle = handle.clone();
                         move |event, window, cx| {
                             let delta = event.delta.pixel_delta(window.line_height());
@@ -474,13 +498,13 @@ impl RenderOnce for ScrollArea {
                                 cx.stop_propagation();
                             }
                         }
-                    })
+                    }))
                     .map(|body| match self.vertical {
                         // Children fill and never widen, so rows wrap.
                         true => body.flex().flex_col().children(
                             self.body
                                 .into_iter()
-                                .map(|child| div().w_full().min_w_0().child(child)),
+                                .map(|child| div().w_full().min_w_0().when(self.chain, |row| row.flex_none()).child(child)),
                         ),
                         false => body.children(self.body),
                     }),

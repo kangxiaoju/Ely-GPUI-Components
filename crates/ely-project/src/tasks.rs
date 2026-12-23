@@ -185,6 +185,7 @@ pub struct TaskList {
     tasks: Vec<Task>,
     today: Option<Date>,
     tooltip_titles: bool,
+    compact: bool,
     on_open: Option<OnValue>,
     on_toggle: Option<OnTaskToggle>,
 }
@@ -202,6 +203,7 @@ impl TaskList {
             tasks,
             today: None,
             tooltip_titles: false,
+            compact: false,
             on_open: None,
             on_toggle: None,
         }
@@ -210,6 +212,12 @@ impl TaskList {
     /// The day due dates count from; the clock's otherwise.
     pub fn today(mut self, day: Date) -> Self {
         self.today = Some(day);
+        self
+    }
+
+    /// Use the compact list row typography and spacing.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
         self
     }
 
@@ -271,7 +279,8 @@ impl RenderOnce for TaskList {
                     }
                     None => item,
                 };
-                list.row(key, item.item(today, cx))
+                let row = item.item(today, cx).when(self.compact, |row| row.compact());
+                list.row(key, row)
             },
         );
         let (id, on_open) = (self.id.clone(), self.on_open);

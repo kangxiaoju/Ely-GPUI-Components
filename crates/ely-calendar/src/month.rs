@@ -29,7 +29,7 @@ pub type DayNote = Rc<dyn Fn(Date) -> Option<gpui::SharedString>>;
 pub type DayBadge = Rc<dyn Fn(Date) -> Option<gpui::SharedString>>;
 
 /// i18n keys for the weekday header, Monday first.
-const WEEKDAY_KEYS: [&str; 7] = [
+pub(super) const WEEKDAY_KEYS: [&str; 7] = [
     "calendar.weekday.mon",
     "calendar.weekday.tue",
     "calendar.weekday.wed",
@@ -63,6 +63,7 @@ pub struct CalendarMonthView {
     on_select: Option<OnDay>,
     on_event: Option<OnValue>,
     on_month: Option<OnDay>,
+    on_week: Option<OnDay>,
     day_note: Option<DayNote>,
     day_badge: Option<DayBadge>,
 }
@@ -84,6 +85,7 @@ impl CalendarMonthView {
             on_select: None,
             on_event: None,
             on_month: None,
+            on_week: None,
             day_note: None,
             day_badge: None,
             header_leading: None,
@@ -129,6 +131,12 @@ impl CalendarMonthView {
     /// Gets the first day of each month turned to.
     pub fn on_month(mut self, handler: impl Fn(Date, &mut Window, &mut App) + 'static) -> Self {
         self.on_month = Some(Rc::new(handler));
+        self
+    }
+
+    /// Show ISO week numbers and open a week by its Monday.
+    pub fn on_week(mut self, handler: impl Fn(Date, &mut Window, &mut App) + 'static) -> Self {
+        self.on_week = Some(Rc::new(handler));
         self
     }
 
@@ -561,19 +569,53 @@ impl RenderOnce for CalendarMonthView {
             day_badge: self.day_badge.clone(),
         };
         let weekday_names = WEEKDAY_KEYS.map(|key| i18n::text(cx, key, &[]));
-        let weekdays = div().flex().children(weekday_names.map(|name| {
-            div()
-                .flex_none()
-                .w(relative(1.0 / 7.0))
-                .px_1p5()
-                .pb_1()
-                .text_size(theme.text_size(TextSize::Xs))
-                .text_color(colors.fg_subtle)
-                .child(name)
-        }));
+        let weekdays = div()
+            .when(self.on_week.is_some(), |bar| bar.ml_10())
+            .flex()
+            .children(weekday_names.map(|name| {
+                div()
+                    .flex_none()
+                    .w(relative(1.0 / 7.0))
+                    .px_1p5()
+                    .pb_1()
+                    .text_size(theme.text_size(TextSize::Xs))
+                    .text_color(colors.fg_subtle)
+                    .child(name)
+            }));
         let rows: Vec<AnyElement> = weeks(shown)
             .into_iter()
-            .map(|monday| row.week(monday, &sizes, cx))
+            .map(|monday| {
+                let cells = row.week(monday, &sizes, cx);
+                let Some(open) = self.on_week.clone() else {
+                    return cells;
+                };
+                let label = monday.strftime("W%V").to_string();
+                div()
+                    .flex()
+                    .h(sizes.height())
+                    .flex_none()
+                    .hover(|style| style.bg(colors.hover))
+                    .child(
+                        div()
+                            .id((self.id.clone(), label.clone()))
+                            .tab_index(0)
+                            .focus_ring(cx)
+                            .w_10()
+                            .h_full()
+                            .role(Role::Button)
+                            .aria_label(label.clone())
+                            .cursor_pointer()
+                            .flex()
+                            .justify_center()
+                            .pt_1()
+                            .text_color(colors.fg_muted)
+                            .text_size(theme.text_size(TextSize::Xs))
+                            .child(label)
+                            .on_click(move |_, window, cx| open(monday, window, cx)),
+                    )
+                    .child(div().flex_1().min_w_0().child(cells))
+                    .into_any_element()
+            })
             .collect();
         let title = i18n::text(
             cx,

@@ -42,6 +42,7 @@ pub struct AgentStep {
 pub struct AgentStepList {
     id: ElementId,
     steps: Vec<AgentStep>,
+    compact: bool,
 }
 
 impl AgentStepList {
@@ -50,12 +51,44 @@ impl AgentStepList {
         Self {
             id: id.into(),
             steps: steps.into_iter().collect(),
+            compact: false,
         }
+    }
+
+    /// Show title-only steps in a compact checklist instead of a timeline.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
     }
 }
 
 impl RenderOnce for AgentStepList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.compact {
+            let colors = cx.theme().colors.clone();
+            let size = cx.theme().text_size(TextSize::Xs);
+            let rows = self.steps.into_iter().enumerate().map(|(ix, step)| {
+                let id = (self.id.clone(), format!("step-{ix}"));
+                let mark = if step.state == StepState::Working {
+                    Spinner::new(id).size(IconSize::Sm).max_fps(12.0).color(colors.success).into_any_element()
+                } else {
+                    step_mark(id.into(), step.state, window, cx)
+                };
+                let ink = match step.state {
+                    StepState::Done | StepState::Failed => colors.fg_subtle,
+                    StepState::Working => colors.success,
+                    StepState::Waiting => colors.fg,
+                };
+                div().flex().items_start().gap_1p5().py_0p5()
+                    .child(mark)
+                    .child(div().flex_1().min_w_0().text_size(size)
+                        .line_height(gpui::relative(1.35))
+                        .text_color(ink)
+                        .when(step.state == StepState::Done, |text| text.line_through())
+                        .child(step.title))
+            });
+            return div().flex().flex_col().gap_1().children(rows).into_any_element();
+        }
         let marks: Vec<AnyElement> = (self.steps.iter().enumerate())
             .map(|(ix, step)| {
                 step_mark(
@@ -85,6 +118,7 @@ impl RenderOnce for AgentStepList {
                     None => item,
                 })
             })
+            .into_any_element()
     }
 }
 

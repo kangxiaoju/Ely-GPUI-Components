@@ -224,7 +224,7 @@ impl SplashScreen {
             cx.new(|_| Hosted::new(self, focus))
         });
         cx.spawn(async move |_| {
-            let handle = opening?;
+            let handle = opening.await?;
             crate::info!("splash: shown");
             Ok(handle)
         })

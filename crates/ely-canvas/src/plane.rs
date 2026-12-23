@@ -453,6 +453,10 @@ impl RenderOnce for InfiniteCanvas {
                 let bounds = scrolled.read(cx).bounds;
                 let delta = match event.delta {
                     ScrollDelta::Pixels(delta) => (f32::from(delta.x), f32::from(delta.y)),
+                    ScrollDelta::Pages(pages) => (
+                        pages.x * f32::from(bounds.size.width),
+                        pages.y * f32::from(bounds.size.height),
+                    ),
                     ScrollDelta::Lines(lines) => {
                         let line = f32::from(window.line_height());
                         (lines.x * line, lines.y * line)

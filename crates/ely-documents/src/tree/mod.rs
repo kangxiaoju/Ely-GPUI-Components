@@ -116,6 +116,13 @@ pub enum Node {
         /// Its blocks.
         body: Vec<Node>,
     },
+    /// A disclosure prepared by a document host.
+    Details {
+        /// Text on the disclosure button.
+        summary: String,
+        /// Blocks available when open.
+        body: Vec<Node>,
+    },
     /// A GitHub alert: a quote under its kind's title.
     Alert {
         /// Its kind.

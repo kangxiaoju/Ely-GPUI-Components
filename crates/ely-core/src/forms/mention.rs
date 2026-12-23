@@ -7,7 +7,7 @@ use gpui::{
 
 use super::{
     Highlight, Input, TextInput,
-    options::{Choice, Pick, Popup, reveal, step},
+    options::{Choice, Pick, Popup, Run, reveal, step},
     text::{Down, Enter, Up},
 };
 use crate::theme::ActiveTheme;
@@ -108,13 +108,15 @@ struct Picking {
     dismissed: Option<usize>,
     scroll: ScrollHandle,
     revealed: Option<usize>,
+    pagination: Option<(usize, SharedString)>,
+    shown: usize,
 }
 
 /// The row the cursor rests on: `at` kept in range and off disabled rows.
 fn usable(rows: &[Choice], at: usize) -> usize {
     let at = at.min(rows.len().saturating_sub(1));
     match rows.get(at) {
-        Some(row) if row.disabled => step(rows, at, 1),
+        Some(row) if !row.pickable() => step(rows, at, 1),
         _ => at,
     }
 }
@@ -129,18 +131,33 @@ fn move_cursor(picking: &Entity<Picking>, rows: &[Choice], by: isize, cx: &mut A
 
 /// Rows offered at a trigger in a field's text, and what a pick does: arrows choose past disabled rows, the cursor stays in view, Enter or a press picks, Escape dismisses until the trigger ends.
 #[doc(hidden)]
-pub struct Suggestions {
+pub struct Suggestions<R = Vec<Choice>> {
     pub id: ElementId,
     pub state: Entity<TextInput>,
     /// Where the trigger being typed starts.
     pub trigger: Option<usize>,
-    pub rows: Vec<Choice>,
+    pub rows: R,
     pub pick: Pick,
 }
 
-impl Suggestions {
-    /// Wraps the element that shows the field, with the rows under the trigger while it is typed.
+impl<R: Into<Rc<Vec<Choice>>>> Suggestions<R> {
+    /// Wraps the element that shows the field, with rows under the trigger while it is typed.
     pub fn wrap(self, field: impl IntoElement, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+        self.wrap_paged_inner(field, window, cx, None)
+    }
+
+    /// Materializes only the first page, growing it near the end of the list.
+    pub fn wrap_paged(
+        self, field: impl IntoElement, window: &mut Window, cx: &mut App,
+        query: SharedString, page: usize,
+    ) -> Stateful<Div> {
+        self.wrap_paged_inner(field, window, cx, Some((query, page.max(1))))
+    }
+
+    fn wrap_paged_inner(
+        self, field: impl IntoElement, window: &mut Window, cx: &mut App,
+        paging: Option<(SharedString, usize)>,
+    ) -> Stateful<Div> {
         let picking = window.use_keyed_state(self.id.clone(), cx, |_, _| Picking::default());
         let input = self.state.read(cx);
         let focused = input.focus().is_focused(window);
@@ -149,12 +166,44 @@ impl Suggestions {
         if dismissed != picking.read(cx).dismissed {
             picking.update(cx, |picking, _| picking.dismissed = dismissed);
         }
-        let open = focused
-            && !self.rows.is_empty()
-            && self.trigger.is_some_and(|ix| dismissed != Some(ix));
-        let rows: Rc<[Choice]> = self.rows.into();
+        let page = paging.as_ref().map(|(_, page)| *page);
+        let pagination = paging.and_then(|(query, _)| self.trigger.map(|at| (at, query)));
+        if picking.read(cx).pagination != pagination {
+            picking.update(cx, |picking, _| {
+                picking.pagination = pagination.clone();
+                picking.shown = page.unwrap_or(0);
+                picking.highlighted = 0;
+                picking.revealed = None;
+                picking.scroll = ScrollHandle::new();
+            });
+        }
+        let rows = self.rows.into();
+        let total = rows.len();
+        let shown_count = page.map_or(total, |page| {
+            let shown = picking.read(cx).shown.max(page).min(total);
+            // Keep the first usable option reachable even if greetings or disabled rows fill a page.
+            if rows[..shown].iter().any(Choice::pickable) {
+                shown
+            } else {
+                rows.iter().position(Choice::pickable).map_or(shown, |ix| shown.max(ix + 1))
+            }
+        });
+        let next = page.filter(|_| shown_count < total).map(|page| shown_count.saturating_add(page).min(total));
+        let more: Option<Run> = next.map(|next| {
+            let picking = picking.clone();
+            let pagination = pagination.clone();
+            Rc::new(move |_: &mut Window, cx: &mut App| {
+                picking.update(cx, |picking, cx| {
+                    if picking.pagination == pagination && picking.shown < next {
+                        picking.shown = next;
+                        cx.notify();
+                    }
+                });
+            }) as Run
+        });
+        let open = focused && shown_count > 0 && self.trigger.is_some_and(|ix| dismissed != Some(ix));
         let shown = open && anchor.is_some();
-        let highlighted = usable(&rows, picking.read(cx).highlighted);
+        let highlighted = usable(&rows[..shown_count], picking.read(cx).highlighted);
         if highlighted != picking.read(cx).highlighted {
             picking.update(cx, |picking, _| picking.highlighted = highlighted);
         }
@@ -184,22 +233,34 @@ impl Suggestions {
             .capture_action(move |_: &Up, _, cx| {
                 if open {
                     cx.stop_propagation();
-                    move_cursor(&up, &up_rows, -1, cx);
+                    move_cursor(&up, &up_rows[..shown_count], -1, cx);
                 }
             })
             .capture_action(move |_: &Down, _, cx| {
                 if open {
                     cx.stop_propagation();
-                    move_cursor(&down, &down_rows, 1, cx);
+                    if let Some(next) = next {
+                        down.update(cx, |picking, cx| {
+                            let current = picking.highlighted;
+                            if let Some(relative) = down_rows[current + 1..next].iter().position(Choice::pickable) {
+                                let chosen = current + 1 + relative;
+                                if chosen >= shown_count { picking.shown = next; }
+                                picking.highlighted = chosen;
+                            } else {
+                                picking.shown = next;
+                            }
+                            cx.notify();
+                        });
+                    } else {
+                        move_cursor(&down, &down_rows, 1, cx);
+                    }
                 }
             })
             .capture_action(move |_: &Enter, window, cx| {
                 if open {
                     cx.stop_propagation();
                     let at = chosen.read(cx).highlighted;
-                    if enter_rows[at].disabled {
-                        crate::info!("suggestions: enter on disabled row {}", at);
-                    } else {
+                    if enter_rows.get(at).is_some_and(Choice::pickable) {
                         enter(at, window, cx);
                     }
                 }
@@ -219,7 +280,7 @@ impl Suggestions {
                     Popup {
                         id: "suggestions".into(),
                         anchor,
-                        rows: &rows,
+                        rows: &rows[..shown_count],
                         highlighted: Some(highlighted),
                         checked: None,
                         pick: self.pick,
@@ -227,7 +288,7 @@ impl Suggestions {
                         scroll: Some(&scroll),
                         reveal,
                     }
-                    .render(window, cx),
+                    .render_with_scroll(window, cx, more),
                 )
             })
     }

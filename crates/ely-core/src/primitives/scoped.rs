@@ -90,8 +90,3 @@ impl<T: Clone + 'static> Element for Scoped<T> {
         self.child.paint(window, cx);
     }
 }
-
-impl<T: Clone + 'static> gpui::IntoElement for Scoped<T> {
-    type Element = Self;
-    fn into_element(self) -> Self { self }
-}

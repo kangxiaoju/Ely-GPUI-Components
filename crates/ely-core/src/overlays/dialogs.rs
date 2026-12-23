@@ -8,6 +8,7 @@ use gpui::{
 use super::{Close, Dialog};
 use crate::{
     buttons::{Button, ButtonVariant},
+    feedback::InlineMessage,
     forms::{
         Input, Run, TextInput,
         naming::{Named, Naming},
@@ -135,12 +136,16 @@ pub struct ConfirmDialog {
     message: SharedString,
     confirm: SharedString,
     destructive: bool,
+    loading: bool,
+    disabled: bool,
+    keep_open: bool,
+    error: Option<SharedString>,
     on_confirm: Option<Run>,
     on_close: Run,
 }
 
 impl ConfirmDialog {
-    /// `on_close` runs on every way out, the confirm button included.
+    /// `on_close` runs on dismissal and, unless `keep_open` is set, before confirming.
     pub fn new(
         id: impl Into<ElementId>,
         title: impl Into<SharedString>,
@@ -153,6 +158,10 @@ impl ConfirmDialog {
             message: message.into(),
             confirm: "Confirm".into(),
             destructive: false,
+            loading: false,
+            disabled: false,
+            keep_open: false,
+            error: None,
             on_confirm: None,
             on_close: Rc::new(on_close),
         }
@@ -170,7 +179,31 @@ impl ConfirmDialog {
         self
     }
 
-    /// Runs on the confirming button, before `on_close`.
+    /// Keeps the dialog open after confirming, so the owner can finish asynchronous work.
+    pub fn keep_open(mut self) -> Self {
+        self.keep_open = true;
+        self
+    }
+
+    /// Shows progress and prevents another confirmation; dismissal remains available.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
+    }
+
+    /// Prevents confirmation without blocking dismissal.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Shows a failed attempt below the message while preserving the confirmation.
+    pub fn error(mut self, error: impl Into<SharedString>) -> Self {
+        self.error = Some(error.into());
+        self
+    }
+
+    /// Runs on confirmation, after `on_close` unless `keep_open` is set.
     pub fn on_confirm(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_confirm = Some(Rc::new(handler));
         self
@@ -187,9 +220,11 @@ impl RenderOnce for ConfirmDialog {
         };
         let (cancel_id, confirm_id) = ((self.id.clone(), "cancel"), (self.id.clone(), "confirm"));
         let on_close = self.on_close;
+        let (loading, disabled, keep_open) = (self.loading, self.disabled, self.keep_open);
         let cancel = i18n::text(cx, "dialog.cancel", &[]);
         Dialog::new(self.id, self.title, move |window, cx| on_close(window, cx))
             .child(said(&id, None, self.message, cx))
+            .children(self.error.map(|error| InlineMessage::new(Severity::Danger, error)))
             .action(move |close| {
                 Button::new(cancel_id, cancel)
                     .variant(ButtonVariant::Ghost)
@@ -198,9 +233,13 @@ impl RenderOnce for ConfirmDialog {
             .action(move |close| {
                 Button::new(confirm_id, label)
                     .variant(variant)
+                    .loading(loading)
+                    .disabled(disabled || loading)
                     .on_click(move |_, window, cx| {
                         crate::info!("confirm dialog {:?}: confirmed", id);
-                        close(window, cx);
+                        if !keep_open {
+                            close(window, cx);
+                        }
                         if let Some(on_confirm) = &on_confirm {
                             on_confirm(window, cx);
                         }

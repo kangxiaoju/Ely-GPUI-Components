@@ -88,6 +88,7 @@ pub struct TagInput {
     placeholder: SharedString,
     check: Option<fn(&str) -> bool>,
     suggestions: Vec<Choice>,
+    suggestion_prefix: Option<char>,
     on_change: Option<OnChange>,
     on_typing: Option<OnTyping>,
 }
@@ -104,6 +105,7 @@ impl TagInput {
             placeholder: "Add a tag".into(),
             check: None,
             suggestions: Vec::new(),
+            suggestion_prefix: None,
             on_change: None,
             on_typing: None,
         }
@@ -124,6 +126,15 @@ impl TagInput {
     /// Rows to offer as you type, each adding its value; a chip shows the label of the row whose value it holds.
     pub fn suggestions(mut self, choices: impl IntoIterator<Item = Choice>) -> Self {
         self.suggestions = choices.into_iter().collect();
+        self
+    }
+
+    /// Ignores one leading prefix when matching suggestions, after trimming outer whitespace.
+    ///
+    /// No prefix is ignored by default. The prefix alone offers all available rows;
+    /// typed tags and validation keep the original text unchanged.
+    pub fn suggestion_prefix(mut self, prefix: char) -> Self {
+        self.suggestion_prefix = Some(prefix);
         self
     }
 
@@ -163,7 +174,7 @@ impl RenderOnce for TagInput {
                     let text = input.read(cx).text();
                     let comma =
                         *event == InputEvent::Changed && text.ends_with(',') && !in_quotes(text);
-                    if comma || *event == InputEvent::Submit {
+                    if (comma || *event == InputEvent::Submit) && !input.read(cx).edits().1 {
                         tags.take(window, cx);
                     }
                 });
@@ -190,14 +201,19 @@ impl RenderOnce for TagInput {
         let word = typed.trim_end_matches(',').trim();
         let unaccepted =
             !focused && !word.is_empty() && self.check.is_some_and(|check| !check(word));
-        let rows: Rc<Vec<Choice>> = Rc::new(match typed.is_empty() {
-            true => Vec::new(),
-            false => matching(&self.suggestions, &typed)
-                .into_iter()
-                .filter(|row| !self.tags.contains(&row.value))
-                .collect(),
+        let query = self
+            .suggestion_prefix
+            .and_then(|prefix| typed.strip_prefix(prefix))
+            .unwrap_or(&typed);
+        let available = focused && !state.read(cx).dismissed && !typed.is_empty();
+        let rows: Rc<Vec<Choice>> = Rc::new(if available {
+            let mut rows = matching(&self.suggestions, query);
+            rows.retain(|row| !self.tags.contains(&row.value));
+            rows
+        } else {
+            Vec::new()
         });
-        let open = focused && !state.read(cx).dismissed && !rows.is_empty();
+        let open = !rows.is_empty();
         if open != picker.read(cx).open {
             Picker::show(&picker, open, 0, cx);
         }
@@ -255,6 +271,7 @@ impl RenderOnce for TagInput {
             .render(window, cx)
         });
         let field = self.id.clone();
+        let accepting = input.clone();
         div()
             .id(self.id)
             .debug_selector(move || format!("tag-input {field}"))
@@ -295,6 +312,10 @@ impl RenderOnce for TagInput {
                 }
             })
             .capture_action(move |_: &Enter, window, cx| {
+                if accepting.read(cx).edits().1 {
+                    cx.stop_propagation();
+                    return;
+                }
                 if open {
                     cx.stop_propagation();
                     enter(highlighted, window, cx);

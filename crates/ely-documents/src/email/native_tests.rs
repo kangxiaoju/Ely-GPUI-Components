@@ -262,6 +262,23 @@ fn inline_object_ime_replacement_and_undo_preserve_surrounding_text(cx: &mut Tes
 fn native_key_bindings_register_without_platform_parse_errors(cx: &mut TestAppContext) { cx.update(crate::init_for_tests); }
 
 #[gpui::test]
+fn paragraph_tab_inserts_four_spaces_and_undoes_once(cx: &mut TestAppContext) {
+    cx.update(crate::init_for_tests);
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        HtmlEmailEditor::new(EmailDocument::from_plain("周报").unwrap(), window, cx)
+    });
+    cx.update(|window, cx| window.focus(&editor.read(cx).focus.clone(), cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    let html = editor.read_with(cx, |editor, _| editor.document().to_html());
+    assert_eq!(EmailDocument::from_html(&html).unwrap().to_plain(), "    周报");
+    cx.simulate_keystrokes("secondary-z");
+    cx.run_until_parked();
+    assert_eq!(editor.read_with(cx, |editor, _| editor.document().to_plain()), "周报");
+}
+
+#[gpui::test]
 fn clicking_native_body_routes_platform_input_and_keyboard_selection(cx:&mut TestAppContext){
     cx.update(crate::init_for_tests);
     let(editor,cx)=cx.add_window_view(|window,cx|HtmlEmailEditor::new(EmailDocument::from_plain("hello").unwrap(),window,cx));

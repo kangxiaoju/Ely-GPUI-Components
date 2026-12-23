@@ -127,6 +127,7 @@ impl Composing {
 pub struct MailComposer {
     id: ElementId,
     body: AnyElement,
+    fill_height: bool,
     contacts: Vec<Contact>,
     to: Vec<SharedString>,
     cc: Vec<SharedString>,
@@ -151,6 +152,7 @@ impl MailComposer {
         Self {
             id: id.into(),
             body: body.into_any_element(),
+            fill_height: false,
             contacts: Vec::new(),
             to: Vec::new(),
             cc: Vec::new(),
@@ -171,6 +173,7 @@ impl MailComposer {
     }
 
     /// People to suggest as addresses are typed.
+    /// A leading `@` searches names and addresses without changing manually typed recipients.
     pub fn contacts(mut self, contacts: impl IntoIterator<Item = Contact>) -> Self {
         self.contacts = contacts.into_iter().collect();
         self
@@ -215,6 +218,12 @@ impl MailComposer {
     /// Gets the draft after each edit.
     pub fn on_change(mut self, handler: impl Fn(&Draft, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
+        self
+    }
+
+    /// Fit a bounded column. The supplied editor takes the remaining height and scrolls itself.
+    pub fn fill_height(mut self) -> Self {
+        self.fill_height = true;
         self
     }
 
@@ -361,6 +370,7 @@ impl RenderOnce for MailComposer {
                             .placeholder(people.clone())
                             .check(check)
                             .suggestions(choices.clone())
+                            .suggestion_prefix('@')
                             .on_typing(move |typed, window, cx| {
                                 typist.update(cx, |composing, cx| {
                                     composing.typed[field as usize] = typed;
@@ -452,8 +462,7 @@ impl RenderOnce for MailComposer {
                     discard(window, cx)
                 })
         });
-        div()
-            .debug_selector(|| "mail-composer".into())
+        let fields = div()
             .flex()
             .flex_col()
             .gap_3()
@@ -465,14 +474,31 @@ impl RenderOnce for MailComposer {
                 form.child(row("cc", Field::Cc, cc))
                     .child(row("bcc", Field::Bcc, bcc))
             })
-            .child(Input::new(&subject))
+            .child(Input::new(&subject));
+        let extras = (!self.files.is_empty() || self.signature.is_some()).then(|| {
+            div().flex().flex_col().gap_3()
+                .when(!self.files.is_empty(), |area| {
+                    area.child(div().flex().flex_wrap().gap_2().children(files))
+                })
+                .children(self.signature.map(|text| signature_block(&text, cx)))
+        });
+        let bounded = self.fill_height;
+        let limit = window.viewport_size().height;
+        div()
+            .debug_selector(|| "mail-composer".into())
+            .flex().flex_col().gap_3()
+            .when(bounded, |form| form.flex_1().min_h_0())
+            .child(fields.id((self.id.clone(), "fields")).when(bounded, |fields| {
+                fields.max_h(limit * 0.40).overflow_y_scroll()
+            }))
             .child(self.body)
-            .when(!self.files.is_empty(), |form| {
-                form.child(div().flex().flex_wrap().gap_2().children(files))
-            })
-            .children(self.signature.map(|text| signature_block(&text, cx)))
+            .children(extras.map(|area| area.id((self.id.clone(), "extras")).when(bounded, |area| {
+                area.max_h(limit * 0.12).overflow_y_scroll()
+            })))
             .child(
                 div()
+                    .debug_selector(|| "composer-actions".into())
+                    .flex_none()
                     .flex()
                     .flex_wrap()
                     .items_center()

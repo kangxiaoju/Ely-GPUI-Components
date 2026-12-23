@@ -61,6 +61,9 @@ impl fmt::Display for Seen {
             Seen::Wheel(ScrollDelta::Lines(delta)) => {
                 write!(f, "wheel {}, {} lines", delta.x, delta.y)
             }
+            Seen::Wheel(ScrollDelta::Pages(delta)) => {
+                write!(f, "wheel {}, {} pages", delta.x, delta.y)
+            }
             Seen::KeyDown(key) => write!(f, "key down {key}"),
             Seen::KeyUp(key) => write!(f, "key up {key}"),
             Seen::Modifiers(held) => {

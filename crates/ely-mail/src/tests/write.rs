@@ -53,6 +53,25 @@ fn next(cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
+fn bounded_composer_keeps_send_below_the_editor_inside_the_window(cx: &mut TestAppContext) {
+    use gpui::{Styled, div, px};
+    let (_, cx) = writing(|_| {
+        let body = div().debug_selector(|| "bounded-body".into())
+            .flex_1().min_h_0().overflow_hidden().child(div().h(px(3000.)));
+        div().debug_selector(|| "bounded-window".into()).h(px(540.)).flex().flex_col()
+            .child(MailComposer::new("bounded", body).fill_height()
+                .cc(["first@example.com", "second@example.com", "third@example.com"]))
+            .into_any_element()
+    }, cx);
+    let window = cx.debug_bounds("bounded-window").unwrap();
+    let body = cx.debug_bounds("bounded-body").unwrap();
+    let footer = cx.debug_bounds("composer-actions").unwrap();
+    assert!(body.size.height > px(0.));
+    assert!(body.bottom() <= footer.top());
+    assert!(footer.bottom() <= window.bottom() && footer.size.height > px(0.));
+}
+
+#[gpui::test]
 fn a_suggested_person_and_a_subject_go_out_as_one_draft(cx: &mut TestAppContext) {
     let (host, cx) = writing(composer, cx);
     assert!(cx.debug_bounds("words").is_some(), "the owner's words show");
@@ -81,6 +100,27 @@ fn an_address_typed_in_part_finds_its_person(cx: &mut TestAppContext) {
     next(cx);
     press("space", cx);
     assert_eq!(heard(&host, cx), ["send ben@atrium.studio | Samples"]);
+}
+
+#[gpui::test]
+fn leading_at_picks_contacts_and_keeps_previous_recipients(cx: &mut TestAppContext) {
+    let (host, cx) = writing(composer, cx);
+    tab_to(1, cx);
+    cx.simulate_input("@be");
+    settle(cx);
+    press("enter", cx);
+    cx.simulate_input("@");
+    settle(cx);
+    press("enter", cx);
+    next(cx);
+    next(cx);
+    cx.simulate_input("Samples");
+    next(cx);
+    press("space", cx);
+    assert_eq!(
+        heard(&host, cx),
+        ["send ben@atrium.studio,ana@atrium.studio | Samples"]
+    );
 }
 
 #[gpui::test]
@@ -226,6 +266,7 @@ impl Render for Replying {
         let (owner, watcher) = (cx.entity(), cx.entity());
         MailComposer::new("composer", words())
             .to([self.to.clone()])
+            .contacts(contacts())
             .cc(self.cc.clone())
             .bcc(self.bcc.clone())
             .subject("Re: Samples")
@@ -340,6 +381,41 @@ fn an_address_typed_but_not_added_still_goes(cx: &mut TestAppContext) {
         sent(&host, cx),
         ["ana@atrium.studio | cy@atrium.studio,bob@atrium.studio | Re: Samples"]
     );
+}
+
+#[gpui::test]
+fn leading_at_in_copies_and_blind_copies_sends_only_addresses(cx: &mut TestAppContext) {
+    let (host, cx) = replying(&["cy@atrium.studio"], false, cx);
+    tab_to(2, cx);
+    cx.simulate_input("@Ben");
+    settle(cx);
+    press("enter", cx);
+    tab_to(3, cx);
+    cx.simulate_input("@ana@atr");
+    settle(cx);
+    press("enter", cx);
+    tab_to(5, cx);
+    press("space", cx);
+    assert_eq!(
+        sent(&host, cx),
+        ["ana@atrium.studio | cy@atrium.studio,ben@atrium.studio | Re: Samples"]
+    );
+    assert_eq!(
+        host.read_with(cx, |host, _| host.blind.clone()),
+        ["ana@atrium.studio"]
+    );
+}
+
+#[gpui::test]
+fn an_unresolved_contact_query_holds_send(cx: &mut TestAppContext) {
+    let (host, cx) = replying(&["cy@atrium.studio"], false, cx);
+    tab_to(2, cx);
+    cx.simulate_input("@missing");
+    settle(cx);
+    tab_to(5, cx);
+    assert!(cx.debug_bounds("tag-input-unaccepted").is_some());
+    press("space", cx);
+    assert!(sent(&host, cx).is_empty());
 }
 
 #[gpui::test]

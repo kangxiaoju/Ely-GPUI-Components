@@ -105,6 +105,9 @@ pub struct FileChangeCard {
     id: ElementId,
     change: FileChange,
     on_decide: Option<OnFlag>,
+    show_verdict: bool,
+    actions: Option<AnyElement>,
+    compact: bool,
 }
 
 impl FileChangeCard {
@@ -114,7 +117,25 @@ impl FileChangeCard {
             id: id.into(),
             change,
             on_decide: None,
+            show_verdict: true,
+            actions: None,
+            compact: false,
         }
+    }
+
+    /// Put host-managed review controls in place of the verdict, on the same line.
+    /// Compact rows trade the stat and type icon for more filename space.
+    pub fn review_actions(mut self, actions: impl IntoElement, compact: bool) -> Self {
+        self.actions = Some(actions.into_any_element());
+        self.show_verdict = false;
+        self.compact = compact;
+        self
+    }
+
+    /// Present an observed diff, without implying approval or a successful command.
+    pub fn without_verdict(mut self) -> Self {
+        self.show_verdict = false;
+        self
     }
 
     /// `on_decide` gets true to accept, false to reject.
@@ -162,7 +183,7 @@ impl RenderOnce for FileChangeCard {
                     .aria_label(self.change.path.clone())
                     .aria_expanded(open)
                     .flex()
-                    .flex_wrap()
+                    .when(self.actions.is_none(), |row| row.flex_wrap())
                     .items_center()
                     .gap_2()
                     .px_2()
@@ -182,11 +203,11 @@ impl RenderOnce for FileChangeCard {
                         })
                     })
                     .child(Disclosure::new((self.id.clone(), "chevron"), open).size(IconSize::Sm))
-                    .child(
+                    .when(!self.compact, |row| row.child(
                         Icon::new(file_icon(&self.change.path, cx))
                             .size(IconSize::Sm)
                             .color(colors.fg_muted),
-                    )
+                    ))
                     .child(
                         div()
                             .id((self.id.clone(), "file-path"))
@@ -205,8 +226,9 @@ impl RenderOnce for FileChangeCard {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(DiffStat::new(added, removed))
-                            .child(verdict(&self.id, self.change.state, decide, cx)),
+                            .when(!self.compact, |row| row.child(DiffStat::new(added, removed)))
+                            .when(self.show_verdict, |row| row.child(verdict(&self.id, self.change.state, decide, cx)))
+                            .children(self.actions),
                     ),
             )
             .when(open, |card| {
@@ -223,6 +245,7 @@ impl RenderOnce for FileChangeCard {
                                 &self.change.new,
                             )
                             .headless()
+                            .scroll_chain()
                             .open(unfolded)
                             .on_open(move |ix, _, cx| {
                                 folds.update(cx, |folds: &mut Vec<usize>, cx| {

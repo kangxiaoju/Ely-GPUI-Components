@@ -4,22 +4,22 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, Axis, Div, ElementId, Entity, FocusHandle, InteractiveElement, IntoElement,
-    ParentElement, Pixels, RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement,
-    StyleRefinement, Styled, UniformListScrollHandle, Window, div, prelude::*, uniform_list,
+    div, prelude::*, uniform_list, AnyElement, App, Axis, Div, ElementId, Entity, FocusHandle,
+    InteractiveElement, IntoElement, ParentElement, Pixels, RenderOnce, ScrollHandle, SharedString,
+    StatefulInteractiveElement, StyleRefinement, Styled, UniformListScrollHandle, Window,
 };
 
 use super::{
-    Cell, Column, FilterRule,
-    body::{Body, Detail, Line, OnEdit, Select, sideways, sized},
+    body::{sideways, sized, Body, Detail, Line, OnEdit, OnEditBegin, Select},
     header::header,
     model::{filtered, page, range},
     rules::{groups, kept, sorted_by},
+    Cell, Column, FilterRule,
 };
 use crate::{
-    forms::{CheckState, Editing, check_mark},
-    layout::{Scrollbar, on_axis, seeded::use_seeded},
-    lists::{Pick, picked},
+    forms::{check_mark, CheckState, Editing},
+    layout::{on_axis, seeded::use_seeded, Scrollbar},
+    lists::{picked, Pick},
     navigation::Pagination,
     primitives::tab_stop,
     theme::{ActiveTheme, ControlSize, Density, TextSize},
@@ -37,6 +37,7 @@ use crate::{
 pub struct Row {
     pub(crate) key: SharedString,
     pub(crate) cells: Vec<Cell>,
+    pub(crate) highlighted: bool,
 }
 
 impl Row {
@@ -45,7 +46,14 @@ impl Row {
         Self {
             key: key.into(),
             cells: cells.into_iter().collect(),
+            highlighted: false,
         }
+    }
+
+    /// Tints the whole row independently of selection, for pending edits.
+    pub fn highlighted(mut self, highlighted: bool) -> Self {
+        self.highlighted = highlighted;
+        self
     }
 }
 
@@ -79,6 +87,7 @@ pub(super) type OnSelect = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
 /// ```
 #[derive(IntoElement)]
 pub struct DataTable {
+    pub(super) scroll_handles: Option<(UniformListScrollHandle, ScrollHandle)>,
     pub(super) id: ElementId,
     pub(super) base: Div,
     pub(super) columns: Vec<Column>,
@@ -91,10 +100,14 @@ pub struct DataTable {
     pub(super) page_size: Option<usize>,
     pub(super) virtualized: bool,
     pub(super) selected: Option<Vec<SharedString>>,
+    pub(super) selection_checkboxes: bool,
     pub(super) on_select: Option<OnSelect>,
     pub(super) detail: Option<Detail>,
     pub(super) group_by: Option<SharedString>,
     pub(super) on_edit: Option<OnEdit>,
+    pub(super) on_edit_begin: Option<OnEditBegin>,
+    pub(super) on_cell_press: Option<OnEditBegin>,
+    pub(super) reveal_row: Option<SharedString>,
     pub(super) density: Density,
 }
 
@@ -153,6 +166,10 @@ impl RenderOnce for DataTable {
             .map(|column| column.key.clone())
             .collect();
         view.update(cx, |view, _| {
+            if let Some((rows, columns)) = &self.scroll_handles {
+                view.scroll = rows.clone();
+                view.sideways = columns.clone();
+            }
             view.narrowest = narrowest.to_pixels(rem);
             view.order.retain(|key| keys_now.contains(key));
             for key in &keys_now {
@@ -241,6 +258,16 @@ impl RenderOnce for DataTable {
                 }
             }
         }
+        if let Some(key) = &self.reveal_row {
+            if let Some(at) = lines
+                .iter()
+                .position(|line| matches!(line, Line::Row { ix, .. } if &rows[*ix].key == key))
+            {
+                view.read(cx)
+                    .scroll
+                    .scroll_to_item(at, gpui::ScrollStrategy::Bottom);
+            }
+        }
         let ordered = Rc::new(ordered);
         let selected = self.selected.map(Rc::new);
         let select: Option<Select> = selected.clone().map(|selected| {
@@ -287,6 +314,8 @@ impl RenderOnce for DataTable {
             editing: view.read(cx).editing.clone(),
             editor,
             on_edit: self.on_edit,
+            on_edit_begin: self.on_edit_begin,
+            on_cell_press: self.on_cell_press,
             ranges: Rc::new(
                 columns
                     .iter()
@@ -295,10 +324,11 @@ impl RenderOnce for DataTable {
                     .collect(),
             ),
             height,
+            selection_checkboxes: self.selection_checkboxes,
             lead: theme.control_height(ControlSize::Md),
             narrowest,
         });
-        let all = selected.as_ref().map(|selected| {
+        let all = selected.as_ref().filter(|_| self.selection_checkboxes).map(|selected| {
             match ordered.iter().filter(|key| selected.contains(key)).count() {
                 0 => CheckState::Off,
                 on if on == ordered.len() => CheckState::On,
@@ -320,6 +350,7 @@ impl RenderOnce for DataTable {
                         row.child(
                             div()
                                 .id((id.clone(), "all"))
+                                .debug_selector(|| "table-select-all".into())
                                 .flex_none()
                                 .w(body.lead)
                                 .flex()

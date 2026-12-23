@@ -11,7 +11,7 @@ use crate::{
     chat::{CodeBlock, StepState, step_mark},
     primitives::{Disclosure, FocusRing, Icon, IconName, Severity},
     theme::{ActiveTheme, IconSize, Radius, TextSize},
-    typography::{Ellipsis, format::took, tabular},
+    typography::{Ellipsis, SelectableText, format::took, tabular},
 };
 
 /// A row that opens a body through `toggle`: a Tab stop while it has one.
@@ -68,12 +68,14 @@ fn header(
 #[derive(IntoElement)]
 pub struct ToolCallCard {
     id: ElementId,
+    footer: Option<AnyElement>,
     name: SharedString,
     status: StepState,
     summary: Option<SharedString>,
     took: Option<Duration>,
     arguments: Option<SharedString>,
     result: Option<SharedString>,
+    selectable: bool,
 }
 
 impl ToolCallCard {
@@ -81,13 +83,21 @@ impl ToolCallCard {
     pub fn new(id: impl Into<ElementId>, name: impl Into<SharedString>, status: StepState) -> Self {
         Self {
             id: id.into(),
+            footer: None,
             name: name.into(),
             status,
             summary: None,
             took: None,
             arguments: None,
             result: None,
+            selectable: false,
         }
+    }
+
+    /// Make the operation summary and its returned text selectable by the reader.
+    pub fn selectable(mut self) -> Self {
+        self.selectable = true;
+        self
     }
 
     /// A few words on what the call touched, such as a path or a query.
@@ -108,6 +118,12 @@ impl ToolCallCard {
         self
     }
 
+    /// Additional controls shown below the result only while the card is open.
+    pub fn footer(mut self, element: impl IntoElement) -> Self {
+        self.footer = Some(element.into_any_element());
+        self
+    }
+
     /// What came back, or the error when the call failed.
     pub fn result(mut self, text: impl Into<SharedString>) -> Self {
         self.result = Some(text.into());
@@ -119,7 +135,7 @@ impl RenderOnce for ToolCallCard {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = window.use_keyed_state((self.id.clone(), "open"), cx, |_, _| false);
         let open = *state.read(cx);
-        let opens = self.arguments.is_some() || self.result.is_some();
+        let opens = self.arguments.is_some() || self.result.is_some() || self.footer.is_some();
         let failed = self.status == StepState::Failed;
         let mark = step_mark((self.id.clone(), "mark").into(), self.status, window, cx);
         let theme = cx.theme();
@@ -157,7 +173,13 @@ impl RenderOnce for ToolCallCard {
                         .flex_1()
                         .min_w_0()
                         .text_color(colors.fg_muted)
-                        .children(self.summary.map(Ellipsis::new)),
+                        .children(self.summary.map(|text| {
+                            if self.selectable {
+                                SelectableText::new((self.id.clone(), "summary"), text).ellipsis().into_any_element()
+                            } else {
+                                Ellipsis::new(text).into_any_element()
+                            }
+                        })),
                 )
                 .children(self.took.map(|spent| {
                     tabular(div().flex_none().text_color(colors.fg_subtle)).child(took(spent))
@@ -194,7 +216,13 @@ impl RenderOnce for ToolCallCard {
                                 .flex_col()
                                 .gap_1()
                                 .child(label(if failed { "Error" } else { "Result" }))
-                                .child(if failed {
+                                .child(if self.selectable {
+                                    div()
+                                        .font_family(theme.mono_family.clone())
+                                        .when(failed, |body| body.text_color(Severity::Danger.color(&colors)))
+                                        .child(SelectableText::new((self.id.clone(), "result"), text).streaming())
+                                        .into_any_element()
+                                } else if failed {
                                     div()
                                         .text_color(Severity::Danger.color(&colors))
                                         .child(text)
@@ -203,7 +231,8 @@ impl RenderOnce for ToolCallCard {
                                     CodeBlock::new((self.id.clone(), "result"), text)
                                         .into_any_element()
                                 })
-                        })),
+                        }))
+                        .children(self.footer),
                 )
             })
     }
@@ -225,6 +254,7 @@ pub struct ToolCallGroup {
     id: ElementId,
     label: SharedString,
     calls: SmallVec<[AnyElement; 4]>,
+    selectable: bool,
 }
 
 impl ToolCallGroup {
@@ -234,7 +264,14 @@ impl ToolCallGroup {
             id: id.into(),
             label: label.into(),
             calls: SmallVec::new(),
+            selectable: false,
         }
+    }
+
+    /// Allow copying the group label without opening its children.
+    pub fn selectable(mut self) -> Self {
+        self.selectable = true;
+        self
     }
 }
 
@@ -270,7 +307,11 @@ impl RenderOnce for ToolCallGroup {
                         .size(IconSize::Sm)
                         .color(colors.fg_subtle),
                 )
-                .child(div().flex_1().min_w_0().child(Ellipsis::new(self.label)))
+                .child(div().flex_1().min_w_0().child(if self.selectable {
+                    SelectableText::new((self.id.clone(), "summary"), self.label).ellipsis().into_any_element()
+                } else {
+                    Ellipsis::new(self.label).into_any_element()
+                }))
                 .child(Disclosure::new((self.id.clone(), "chevron"), open).size(IconSize::Sm)),
             )
             .when(open, |group| {

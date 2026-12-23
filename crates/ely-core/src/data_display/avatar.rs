@@ -78,6 +78,26 @@ fn face_colors(tone: Hsla, colors: &Palette, solid: bool) -> (Hsla, Hsla) {
     (tone, foreground)
 }
 
+fn white_face_colors(tone: Hsla, colors: &Palette) -> (Hsla, Hsla) {
+    let foreground = colors.on_media;
+    let tone = tone.opacity(1.0);
+    if crate::theme::contrast(foreground, tone) >= 4.5 {
+        return (tone, foreground);
+    }
+    // Keep the name's hue as bright as possible while meeting AA for small initials.
+    let mut low = 0.0;
+    let mut high = 1.0;
+    for _ in 0..8 {
+        let middle = (low + high) / 2.0;
+        if crate::theme::contrast(foreground, tone.mix(&Hsla::black(), middle)) >= 4.5 {
+            high = middle;
+        } else {
+            low = middle;
+        }
+    }
+    (tone.mix(&Hsla::black(), high), foreground)
+}
+
 /// A person or a team at a glance: their picture, or their initials on a tone kept by the name, or an icon. A presence dot can sit on the corner; squares suit teams.
 ///
 /// ```
@@ -98,6 +118,8 @@ pub struct Avatar {
     square: bool,
     ring: bool,
     solid: bool,
+    soft_mark: bool,
+    white_text: bool,
     muted: bool,
     ring_color: Option<Hsla>,
     presence: Option<Presence>,
@@ -115,6 +137,8 @@ impl Avatar {
             square: false,
             ring: false,
             solid: false,
+            soft_mark: false,
+            white_text: false,
             muted: false,
             ring_color: None,
             presence: None,
@@ -155,13 +179,28 @@ impl Avatar {
     pub fn solid(mut self) -> Self {
         self.solid = true;
         self.muted = false;
+        self.white_text = false;
         self
+    }
+
+    /// Use the same name-based palette as task marks and labels.
+    pub fn soft_mark(mut self) -> Self {
+        self.soft_mark = true;
+        self
+    }
+
+    /// Uses a solid name color adjusted for readable white text in any theme.
+    pub fn solid_with_white_text(self) -> Self {
+        let mut avatar = self.solid();
+        avatar.white_text = true;
+        avatar
     }
 
     /// A subtle name-colored background with the theme's normal foreground text.
     pub fn muted(mut self) -> Self {
         self.solid = false;
         self.muted = true;
+        self.white_text = false;
         self
     }
 
@@ -198,7 +237,14 @@ impl RenderOnce for Avatar {
             }
         };
         let tone = tint(&self.name, colors);
-        let (background, foreground) = face_colors(tone, colors, self.solid);
+        let (background, foreground) = if self.soft_mark {
+            let mark = theme.soft_mark(&self.name);
+            (mark.accent, mark.logo_ink)
+        } else if self.white_text {
+            white_face_colors(tone, colors)
+        } else {
+            face_colors(tone, colors, self.solid)
+        };
         let (background, foreground) = if self.muted {
             let mut background = colors.bg;
             for step in (1..=8).rev() {
@@ -426,6 +472,22 @@ mod tests {
                     assert!(contrast >= crate::theme::contrast(candidate, background));
                 }
                 assert_eq!(super::face_colors(tone, &colors, false), (tone.opacity(0.16), tone));
+            }
+        }
+    }
+
+    #[test]
+    fn white_marks_preserve_readable_tones_and_adjust_bright_ones() {
+        use crate::theme::{Palette, contrast};
+
+        for colors in [Palette::light(false), Palette::dark(false)] {
+            for tone in colors.chart {
+                let (background, foreground) = super::white_face_colors(tone, &colors);
+                assert_eq!(foreground, colors.on_media);
+                assert!(contrast(foreground, background) >= 4.5);
+                if contrast(foreground, tone) >= 4.5 {
+                    assert_eq!(background, tone);
+                }
             }
         }
     }

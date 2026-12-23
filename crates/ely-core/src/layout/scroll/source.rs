@@ -63,6 +63,32 @@ pub struct ScrollPlace {
 }
 
 impl ScrollSource {
+    /// Paint before the scrollable child. Consume only wheels that actually
+    /// moved it, including the one that reached an edge. GPUI bubbles in
+    /// reverse paint order, so nested children get first refusal.
+    pub fn wheel_boundary(self) -> impl IntoElement {
+        use gpui::{DispatchPhase, HitboxBehavior, ScrollEvent, Styled};
+        canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |_, hitbox, window, _| {
+                let mut before = None;
+                window.on_mouse_event(move |_: &ScrollEvent, phase, window, cx| {
+                    match phase {
+                        DispatchPhase::Capture => {
+                            before = hitbox.should_handle_scroll(window).then(|| self.offset(cx));
+                        }
+                        DispatchPhase::Bubble => {
+                            if before.take().is_some_and(|at| self.offset(cx) != at) {
+                                cx.stop_propagation();
+                            }
+                        }
+                    }
+                });
+            },
+        )
+        .absolute().top_0().left_0().size_full()
+    }
+
     /// A list: its top item and the offset into it.
     pub(super) fn offset(&self, cx: &App) -> Point<Pixels> {
         match self {

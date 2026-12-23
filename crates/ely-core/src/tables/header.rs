@@ -8,7 +8,7 @@ use gpui::{
 use super::{Column, table::View};
 use crate::layout::{bring_into_view, seeded::Seeded};
 use crate::{
-    primitives::{DragGhost, FocusRing, Icon, IconName},
+    primitives::{DragGhost, FocusRing, Icon, IconName, Tooltip},
     theme::{ActiveTheme, IconSize, TextSize},
 };
 
@@ -144,6 +144,22 @@ pub(crate) fn header(
         .text_color(colors.fg_muted);
     let revealing = focus.clone().filter(|_| !column.pinned);
     cell.when_some(focus, |cell, focus| cell.track_focus(&focus).focus_ring(cx))
+        .when_some(column.header_tooltip.clone(), |cell, text| {
+            cell.tooltip(Tooltip::rich(move |_, _| {
+                div()
+                    .max_w(gpui::rems(32.))
+                    .whitespace_normal()
+                    .child(text.clone())
+                    .into_any_element()
+            }))
+        })
+        .when_some(column.header_context.clone(), |cell, run| {
+            cell.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                cx.stop_propagation();
+                window.prevent_default();
+                run(event, window, cx);
+            })
+        })
         .when(column.sortable, |cell| {
             let key = key.clone();
             cell.cursor_pointer()
@@ -179,7 +195,32 @@ pub(crate) fn header(
                 })
             }
         })
-        .child(column.title.clone())
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .child(
+                    div()
+                        .truncate()
+                        .when(column.description.is_some(), |title| {
+                            title
+                                .text_size(theme.text_size(TextSize::Sm))
+                                .text_color(colors.fg)
+                        })
+                        .child(column.title.clone()),
+                )
+                .when_some(column.description.clone(), |title, description| {
+                    title.child(
+                        div()
+                            .truncate()
+                            .text_size(theme.text_size(TextSize::Xs))
+                            .text_color(colors.fg_muted)
+                            .font_weight(FontWeight::NORMAL)
+                            .child(description),
+                    )
+                }),
+        )
         .children(mark.map(|(rising, rank)| {
             div()
                 .flex()

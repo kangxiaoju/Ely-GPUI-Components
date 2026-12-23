@@ -6,10 +6,7 @@ use gpui::{
 };
 use jiff::tz::TimeZone;
 
-use super::{
-    chip::tint,
-    event::{Event, hours},
-};
+use super::event::{Event, hours};
 use crate::{
     forms::Run,
     primitives::FocusRing,
@@ -63,8 +60,8 @@ impl RenderOnce for EventCard {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let zone = self.zone.unwrap_or_else(format::system_zone);
         let theme = cx.theme();
-        let colors = &theme.colors;
-        let tint = tint(&self.event, cx);
+        let mark = crate::task_mark(theme.soft_mark(&self.event.title), theme.colors.sunken);
+        let ink = mark.ink;
         let detail = match &self.event.place {
             Some(place) => format!("{} · {place}", hours(&self.event, &zone)),
             None => hours(&self.event, &zone),
@@ -85,7 +82,8 @@ impl RenderOnce for EventCard {
             .rounded(theme.radius(Radius::Sm))
             .border_1()
             .border_color(gpui::transparent_black())
-            .bg(tint.alpha(0.14))
+            .bg(mark.fill)
+            .hover(move |style| style.bg(mark.hover))
             .line_height(relative(1.25))
             .when_some(self.on_click, |card, on_click| {
                 let key = self.event.key.clone();
@@ -111,19 +109,19 @@ impl RenderOnce for EventCard {
                     .left_1()
                     .w_0p5()
                     .rounded_full()
-                    .bg(tint),
+                    .bg(mark.accent),
             )
             .child(
                 div()
-                    .text_size(theme.text_size(TextSize::Sm))
+                    .text_size(theme.text_size(TextSize::Xs) * 0.92)
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(colors.fg)
+                    .text_color(ink)
                     .child(Ellipsis::new(self.event.title.clone())),
             )
             .child(
                 div()
-                    .text_size(theme.text_size(TextSize::Xs))
-                    .text_color(colors.fg_muted)
+                    .text_size(theme.text_size(TextSize::Xs) * 0.86)
+                    .text_color(ink)
                     .child(Ellipsis::new(detail)),
             )
     }

@@ -306,7 +306,7 @@ impl RenderOnce for LogViewer {
                         body.on_scroll(move |event: &ScrollEvent, window, cx| {
                             let back = match event.delta {
                                 ScrollDelta::Pixels(delta) => delta.y > Pixels::ZERO,
-                                ScrollDelta::Lines(delta) => delta.y > 0.0,
+                                ScrollDelta::Lines(delta) | ScrollDelta::Pages(delta) => delta.y > 0.0,
                             };
                             if back {
                                 on_follow(false, window, cx)

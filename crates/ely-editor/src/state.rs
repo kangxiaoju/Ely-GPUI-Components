@@ -71,6 +71,7 @@ pub(crate) struct Options {
     pub rulers: Vec<usize>,
     pub rainbow: bool,
     pub minimap: bool,
+    pub overview: bool,
     pub sticky: bool,
     pub read_only: bool,
     /// Whether a read-only editor shows the read-only banner above the code.
@@ -109,6 +110,7 @@ pub(crate) struct Marks {
     pub ghost: Option<GhostText>,
     pub hunks: Vec<DiffHunk>,
     pub git: Vec<(usize, GitMark)>,
+    pub overview_changes: Vec<(Range<usize>, GitMark)>,
     /// Spans whose lines the owner marks in the gutter's bar, as a find marks its matches.
     pub bars: Vec<(Range<usize>, gpui::Hsla)>,
     pub breakpoints: BTreeSet<usize>,
@@ -271,6 +273,7 @@ impl CodeEditor {
                 rulers: Vec::new(),
                 rainbow: false,
                 minimap: false,
+                overview: false,
                 sticky: false,
                 read_only: false,
                 read_only_notice: true,
@@ -374,6 +377,20 @@ impl CodeEditor {
     pub fn rainbow_brackets(mut self) -> Self {
         self.options.rainbow = true;
         self
+    }
+
+    /// Use a scrollbar-width status overview instead of a syntax minimap.
+    pub fn overview_ruler(mut self) -> Self {
+        self.options.overview = true;
+        self
+    }
+
+    /// Zero-based, half-open logical line ranges to mark on the overview only.
+    pub fn set_overview_changes(&mut self, ranges: Vec<(Range<usize>, GitMark)>, cx: &mut Context<Self>) {
+        if self.marks.overview_changes != ranges {
+            self.marks.overview_changes = ranges;
+            cx.notify();
+        }
     }
 
     /// A small map of the whole file at the right.

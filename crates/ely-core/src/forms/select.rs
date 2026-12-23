@@ -151,18 +151,24 @@ pub(crate) fn listing(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
-    let Listing {
-        id,
-        rows,
-        selected,
-        focused,
-    } = list;
+    let current = list.selected.and_then(|value| list.rows.iter().position(|row| row.value == *value));
+    listing_at(list, current, trigger, on_pick, window, cx)
+}
+
+fn listing_at(
+    list: Listing,
+    current: Option<usize>,
+    trigger: Stateful<Div>,
+    on_pick: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
+    let Listing { id, rows, focused, .. } = list;
     let picker = window.use_keyed_state((id.clone(), "picker"), cx, |_, _| Picker::default());
     if picker.read(cx).open && !focused {
         crate::info!("list {:?}: closed on blur", id);
         picker.update(cx, |picker, _| picker.open = false);
     }
-    let current = selected.and_then(|value| rows.iter().position(|row| row.value == *value));
     let start = current.unwrap_or_else(|| step(&rows, rows.len() - 1, 1));
     if picker.read(cx).highlighted >= rows.len() {
         picker.update(cx, |picker, _| picker.highlighted = start);
@@ -259,8 +265,8 @@ pub(crate) fn listing(
 #[derive(IntoElement)]
 pub struct Select {
     id: ElementId,
-    choices: Vec<Choice>,
-    selected: Option<SharedString>,
+    choices: Rc<Vec<Choice>>,
+    selected: Option<usize>,
     placeholder: Option<SharedString>,
     label: Option<SharedString>,
     size: ControlSize,
@@ -271,9 +277,14 @@ pub struct Select {
 impl Select {
     /// A select under `id` over `choices`, nothing chosen.
     pub fn new(id: impl Into<ElementId>, choices: impl IntoIterator<Item = Choice>) -> Self {
+        Self::shared(id, Rc::new(choices.into_iter().collect()))
+    }
+
+    /// A select backed by an immutable shared catalog.
+    pub fn shared(id: impl Into<ElementId>, choices: Rc<Vec<Choice>>) -> Self {
         Self {
             id: id.into(),
-            choices: choices.into_iter().collect(),
+            choices,
             selected: None,
             placeholder: None,
             label: None,
@@ -291,7 +302,14 @@ impl Select {
 
     /// The value chosen.
     pub fn selected(mut self, value: impl Into<SharedString>) -> Self {
-        self.selected = Some(value.into());
+        let value = value.into();
+        self.selected = self.choices.iter().position(|row| row.value == value);
+        self
+    }
+
+    /// Use a selection resolved against the same immutable catalog.
+    pub fn selected_index(mut self, index: Option<usize>) -> Self {
+        self.selected = index.filter(|&i| i < self.choices.len());
         self
     }
 
@@ -336,12 +354,8 @@ impl RenderOnce for Select {
             window,
             cx,
         );
-        let choices = Rc::new(self.choices);
-        let shown = self
-            .selected
-            .as_ref()
-            .and_then(|value| choices.iter().find(|choice| choice.value == *value))
-            .cloned();
+        let choices = self.choices;
+        let shown = self.selected.map(|index| &choices[index]);
         let placeholder =
             (self.placeholder.clone()).unwrap_or_else(|| i18n::text(cx, "select.placeholder", &[]));
         let colors = &cx.theme().colors;
@@ -377,7 +391,7 @@ impl RenderOnce for Select {
             },
         )
         .child(field_text(
-            shown.map(|choice| choice.label),
+            shown.map(|choice| choice.label.clone()),
             placeholder,
             self.disabled,
             cx,
@@ -394,11 +408,12 @@ impl RenderOnce for Select {
         let list = Listing {
             id: &self.id,
             rows: choices,
-            selected: self.selected.as_ref(),
+            selected: None,
             focused: focus.is_focused(window),
         };
-        listing(
+        listing_at(
             list,
+            self.selected,
             trigger,
             move |value, window, cx| {
                 crate::info!("select {:?}: picked a choice", id);

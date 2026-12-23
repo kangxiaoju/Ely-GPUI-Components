@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{rc::Rc, sync::Arc};
 
 use gpui::{
     App, Context, ElementId, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement,
@@ -16,15 +16,20 @@ use crate::{
     theme::{ActiveTheme, ControlSize, IconSize},
 };
 
-/// Rows whose label or note holds `query`, ignoring case. All rows for an empty query.
+/// Rows whose label or note holds `query`; headings remain with their matching rows.
 pub(crate) fn matching(choices: &[Choice], query: &str) -> Vec<Choice> {
     let query = query.trim().to_lowercase();
     let holds = |text: &SharedString| text.to_lowercase().contains(&query);
-    choices
-        .iter()
-        .filter(|choice| holds(&choice.label) || choice.note.as_ref().is_some_and(holds))
-        .cloned()
-        .collect()
+    let mut rows = Vec::new();
+    let mut heading = None;
+    for choice in choices {
+        if choice.heading { heading = Some(choice); continue; }
+        if holds(&choice.label) || choice.note.as_ref().is_some_and(holds) {
+            if let Some(heading) = heading.take() { rows.push(heading.clone()); }
+            rows.push(choice.clone());
+        }
+    }
+    rows
 }
 
 /// The value a step lands on from `text`, up for 1 and down for -1.
@@ -63,12 +68,14 @@ struct Typing {
 pub struct Combobox {
     id: ElementId,
     state: Entity<TextInput>,
-    choices: Vec<Choice>,
+    choices: Arc<Vec<Choice>>,
     selected: Option<SharedString>,
     free: bool,
     size: ControlSize,
     on_change: Option<OnValue>,
     steps: Option<Stepping>,
+    prepared: bool,
+    selected_label: Option<SharedString>,
     on_open: Option<OnOpen>,
 }
 
@@ -82,14 +89,30 @@ impl Combobox {
         Self {
             id: id.into(),
             state: state.clone(),
-            choices: choices.into_iter().collect(),
+            choices: Arc::new(choices.into_iter().collect()),
             selected: None,
             free: false,
             size: ControlSize::default(),
             on_change: None,
             steps: None,
+            prepared: false,
+            selected_label: None,
             on_open: None,
         }
+    }
+
+    /// Uses a shared, already filtered snapshot, avoiding per-frame collection and search.
+    pub fn prepared(id: impl Into<ElementId>, state: &Entity<TextInput>, choices: Arc<Vec<Choice>>) -> Self {
+        let mut combobox = Self::new(id, state, []);
+        combobox.choices = choices;
+        combobox.prepared = true;
+        combobox
+    }
+
+    /// The selected row's label when it is absent from an externally filtered snapshot.
+    pub fn selected_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.selected_label = Some(label.into());
+        self
     }
 
     /// The value chosen.
@@ -185,7 +208,7 @@ impl RenderOnce for Combobox {
             .selected
             .as_ref()
             .and_then(|value| self.choices.iter().find(|choice| choice.value == *value))
-            .map(|choice| choice.label.clone());
+            .map(|choice| choice.label.clone()).or(self.selected_label);
         let focused = self.state.read(cx).focus().is_focused(window);
         if typing.read(cx).shown.as_ref() != Some(&self.selected) {
             typing.update(cx, |typing, _| typing.shown = Some(self.selected.clone()));
@@ -216,7 +239,7 @@ impl RenderOnce for Combobox {
         } else {
             text.as_str()
         };
-        let rows = Rc::new(matching(&self.choices, query));
+        let rows = if self.prepared { self.choices.clone() } else { Arc::new(matching(&self.choices, query)) };
         let asked = focused && !typing.read(cx).dismissed;
         // Asked with no rows too: fresh choices may match.
         if asked != typing.read(cx).asked {
