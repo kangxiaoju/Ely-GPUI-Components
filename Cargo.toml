@@ -46,9 +46,9 @@ ely-core = { path = "crates/ely-core", version = "0.3.0", default-features = fal
 anyhow = "1"
 emojis = "0.9"
 futures = "0.3"
-gpui = { package = "gpui-fast", git = "https://github.com/kangxiaoju/gpui-fast.git", rev = "0ad5914bbd66b925a2568ee66a2d9c4102dc5b67", default-features = false }
-gpui_platform = { package = "gpui-fast-platform", git = "https://github.com/kangxiaoju/gpui-fast.git", rev = "0ad5914bbd66b925a2568ee66a2d9c4102dc5b67" }
-gpui_web = { package = "gpui-fast-web", git = "https://github.com/kangxiaoju/gpui-fast.git", rev = "0ad5914bbd66b925a2568ee66a2d9c4102dc5b67" }
+gpui = { package = "gpui-fast", git = "https://github.com/kangxiaoju/gpui-fast.git", rev = "7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18", default-features = false }
+gpui_platform = { package = "gpui-fast-platform", git = "https://github.com/kangxiaoju/gpui-fast.git", rev = "7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18" }
+gpui_web = { package = "gpui-fast-web", git = "https://github.com/kangxiaoju/gpui-fast.git", rev = "7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18" }
 image = { version = "0.25", default-features = false }
 iso_currency = "0.7"
 isocountry = "0.3"

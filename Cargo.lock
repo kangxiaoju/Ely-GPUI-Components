@@ -2802,7 +2802,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2872,7 +2872,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-apple"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "anyhow",
  "async-task",
@@ -2910,7 +2910,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-d3d11"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "anyhow",
  "etagere",
@@ -2927,7 +2927,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-ios"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -2948,7 +2948,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-linux"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -2991,7 +2991,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-macos"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -3030,7 +3030,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-macros"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -3041,7 +3041,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-platform"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -3056,7 +3056,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-scheduler"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "async-task",
  "backtrace",
@@ -3071,7 +3071,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-web"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -3101,7 +3101,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-wgpu"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3129,7 +3129,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast-windows"
 version = "0.1.24"
-source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=0ad5914bbd66b925a2568ee66a2d9c4102dc5b67#0ad5914bbd66b925a2568ee66a2d9c4102dc5b67"
+source = "git+https://github.com/kangxiaoju/gpui-fast.git?rev=7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18#7ce8c8f911c690f5fa0d9c5b9901a0237eb88d18"
 dependencies = [
  "accesskit",
  "accesskit_windows",
